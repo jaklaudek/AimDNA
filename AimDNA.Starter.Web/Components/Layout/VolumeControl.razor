@@ -1,0 +1,89 @@
+@inject IJSRuntime JS
+
+<div class="volume-control" title="Głośność dźwięków i muzyki MVP">
+    <button type="button" class="volume-btn" id="volume-mute" @onclick="ToggleMute" aria-label="@(_muted ? "Włącz dźwięk" : "Wycisz")">
+        @(_muted || _volume <= 0 ? "🔇" : _volume < 0.5 ? "🔉" : "🔊")
+    </button>
+    <input type="range" class="volume-slider" id="volume-slider" min="0" max="100" value="@((int)Math.Round((_muted ? 0 : _volume) * 100))"
+           @oninput="OnSliderInput" aria-label="Głośność" />
+    <button type="button" class="sfx-btn @(_uiSfx ? "on" : null)" @onclick="ToggleUiSfx" aria-pressed="@(_uiSfx ? "true" : "false")"
+            title="Ciche dźwięki interfejsu (najechanie, kliknięcia). Skrót M wycisza wszystko.">SFX</button>
+</div>
+
+@code {
+    private double _volume = 0.6;
+    private bool _muted;
+    private bool _ready;
+    private bool _uiSfx = true;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+        {
+            return;
+        }
+
+        try
+        {
+            _volume = await JS.InvokeAsync<double>("AimDnaAudio.getVolume");
+            _muted = await JS.InvokeAsync<bool>("AimDnaAudio.isMuted");
+            _uiSfx = await JS.InvokeAsync<bool>("AimDnaAudio.isUiSfx");
+            _ready = true;
+            StateHasChanged();
+        }
+        catch (JSDisconnectedException)
+        {
+            // Pre-render pass or circuit already gone — keep the defaults, next render will retry.
+        }
+    }
+
+    private async Task ToggleMute()
+    {
+        if (!_ready)
+        {
+            return;
+        }
+
+        try
+        {
+            _muted = await JS.InvokeAsync<bool>("AimDnaAudio.toggleMute");
+        }
+        catch (JSDisconnectedException)
+        {
+        }
+    }
+
+    private async Task ToggleUiSfx()
+    {
+        if (!_ready)
+        {
+            return;
+        }
+
+        try
+        {
+            _uiSfx = await JS.InvokeAsync<bool>("AimDnaAudio.toggleUiSfx");
+        }
+        catch (JSDisconnectedException)
+        {
+        }
+    }
+
+    private async Task OnSliderInput(ChangeEventArgs e)
+    {
+        if (!_ready || !double.TryParse(e.Value?.ToString(), out var pct))
+        {
+            return;
+        }
+
+        _volume = Math.Clamp(pct / 100d, 0, 1);
+        _muted = false;
+        try
+        {
+            await JS.InvokeVoidAsync("AimDnaAudio.setVolume", _volume);
+        }
+        catch (JSDisconnectedException)
+        {
+        }
+    }
+}

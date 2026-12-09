@@ -1,0 +1,168 @@
+/* AimDNA — „żywe” detale CS2: slide zakładek, MVP equalizer, SFX, killfeed, Peak Stress, clutch, Tilt-meter,
+   kafelki meczów, callouty. Animacje tylko transform/opacity, krótkie i skończone; prefers-reduced-motion je wyłącza. */
+
+/* ---------- Slide między zakładkami ---------- */
+.app-frame.page-in-right > :not(.pano):not(.topbar):not(style) { animation: page-in-right 0.32s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.app-frame.page-in-left > :not(.pano):not(.topbar):not(style) { animation: page-in-left 0.32s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.app-frame.page-in-fade > :not(.pano):not(.topbar):not(style) { animation: page-in-fade 0.24s ease-out; }
+@keyframes page-in-right { from { transform: translate3d(48px, 0, 0); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes page-in-left { from { transform: translate3d(-48px, 0, 0); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes page-in-fade { from { opacity: 0; } to { opacity: 1; } }
+
+/* ---------- MVP equalizer (3 słupki obok nazwy zestawu) i przełącznik SFX ---------- */
+.mvp-eq { display: none; align-items: flex-end; gap: 2px; height: 14px; width: 13px; }
+.mvp-eq i { flex: 1; height: 100%; background: var(--yellow); border-radius: 1px; transform-origin: bottom; transform: scaleY(0.2); }
+.mvp-playing .mvp-eq { display: inline-flex; }
+.mvp-playing:not(.mvp-eq-live) .mvp-eq i { animation: mvp-eq 0.6s ease-in-out infinite alternate; }
+.mvp-playing:not(.mvp-eq-live) .mvp-eq i:nth-child(2) { animation-delay: -0.25s; }
+.mvp-playing:not(.mvp-eq-live) .mvp-eq i:nth-child(3) { animation-delay: -0.45s; }
+@keyframes mvp-eq { from { transform: scaleY(0.2); } to { transform: scaleY(1); } }
+
+.sfx-btn {
+    border: 1px solid var(--line-strong); background: none; color: var(--muted); cursor: pointer;
+    font: 600 10.5px/1 var(--hud-font, inherit); letter-spacing: 0.08em; padding: 4px 6px; border-radius: 6px;
+}
+.sfx-btn.on { color: var(--lime); border-color: color-mix(in srgb, var(--lime) 45%, transparent); }
+
+/* ---------- Peak Stress i killfeed (pop-upy na replayu 2D) ---------- */
+.moments { display: flex; flex-wrap: wrap; gap: 12px; margin: 4px 0 14px; align-items: stretch; }
+.moments-kicker { font-size: 11px; text-transform: uppercase; letter-spacing: 0.12em; color: var(--muted); }
+.rp-killfeed {
+    position: absolute; top: 10px; right: 10px; z-index: 2; max-width: calc(100% - 20px);
+    list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; justify-items: end; pointer-events: none;
+}
+.rp-killfeed .kf-row { animation: kf-pop 0.18s ease-out; font-size: 14px; }
+@keyframes kf-pop { from { opacity: 0; transform: translateX(14px); } to { opacity: 1; transform: none; } }
+/* Wiersz jak w CS2: ciemne tło, czerwona ramka dla zabójstw gracza. */
+.kf-row {
+    display: inline-flex; align-items: center; gap: 6px; padding: 3px 8px; border-radius: 4px;
+    background: rgba(0, 0, 0, 0.55); font-family: var(--hud-font, inherit); font-size: 15px; font-weight: 600; line-height: 1.2;
+    max-width: 100%;
+}
+.kf-row.kf-local { box-shadow: inset 0 0 0 2px rgba(225, 50, 50, 0.85); }
+.kf-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 160px; }
+.kf-ct { color: var(--side-ct, #5d9cec); }
+.kf-t-side { color: var(--side-t, #e6b24a); }
+.kf-weapon { height: 18px; width: auto; filter: brightness(0) invert(0.92); }
+.kf-weapon-text { color: var(--ink-soft); font-size: 12px; }
+.kf-row .ci { width: 16px; height: 16px; color: var(--ink); }
+
+.stress-card {
+    flex: 0 1 220px; display: grid; gap: 2px; align-content: center; text-align: left; cursor: pointer;
+    padding: 10px 14px; border-radius: 14px; font: inherit; color: var(--ink);
+    background: linear-gradient(135deg, rgba(255, 93, 108, 0.16), rgba(255, 93, 108, 0.03)), var(--card-2);
+    border: 1px solid rgba(255, 93, 108, 0.35);
+}
+.stress-card b { font-size: 28px; line-height: 1.05; color: #ff8a95; }
+.stress-card small { color: var(--ink-soft); }
+.stress-card.is-current { box-shadow: 0 0 0 2px rgba(255, 93, 108, 0.55); }
+
+/* Znacznik skoku drżenia na osi czasu rundy. */
+.tl-stress {
+    position: absolute; top: 0; bottom: 18px; width: 0; border-left: 2px dashed rgba(255, 138, 149, 0.75);
+    pointer-events: auto; z-index: 3;
+}
+.tl-stress i {
+    /* Etykieta po lewej stronie linii — przy końcu rundy nie wystaje poza oś (bez poziomego przewijania). */
+    position: absolute; top: -2px; right: 4px; white-space: nowrap; font-style: normal;
+    font: 700 10.5px/1 var(--hud-font, inherit); letter-spacing: 0.1em; color: #ff8a95;
+    background: rgba(9, 14, 11, 0.85); padding: 3px 5px; border-radius: 4px;
+}
+
+/* Znacznik początku clutcha (1vX) — kliknięcie zapala winietę wokół osi. */
+.tl-clutch {
+    position: absolute; top: 0; bottom: 18px; width: 14px; margin-left: -7px; padding: 0; border: 0; background: none;
+    cursor: pointer; z-index: 3;
+}
+.tl-clutch::before { content: ""; position: absolute; left: 6px; top: 0; bottom: 0; border-left: 2px solid rgba(214, 150, 60, 0.75); }
+.tl-clutch i {
+    position: absolute; bottom: -2px; left: 10px; font-style: normal; white-space: nowrap;
+    font: 700 10.5px/1 var(--hud-font, inherit); letter-spacing: 0.08em; color: #e0a54f;
+    background: rgba(9, 14, 11, 0.85); padding: 3px 5px; border-radius: 4px;
+}
+
+/* ---------- Clutch: ledwo zauważalna, ciemno-bursztynowa pulsacja obramowania osi czasu ---------- */
+.tl { position: relative; border-radius: 14px; }
+.tl.clutch-pulse::after {
+    content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; opacity: 0;
+    box-shadow: inset 0 0 0 1px rgba(196, 132, 42, 0.55), inset 0 0 38px rgba(150, 96, 24, 0.35);
+    animation: clutch-pulse 1.3s ease-in-out 3;
+}
+@keyframes clutch-pulse { 0%, 100% { opacity: 0; } 50% { opacity: 1; } }
+.clutch-chip { align-self: center; font-family: var(--hud-font, inherit); letter-spacing: 0.04em; }
+
+/* ---------- Zmiana połowy: obrót znacznika T ↔ CT ---------- */
+.side-flip {
+    display: inline-block; padding: 0 4px; border-radius: 4px; transition: color 0.35s, background-color 0.35s;
+    animation: side-flip 0.45s cubic-bezier(0.3, 0.7, 0.3, 1);
+}
+.side-flip.side-ct { color: var(--side-ct, #5d9cec); background: rgba(93, 156, 236, 0.12); }
+.side-flip.side-t { color: var(--side-t, #e6b24a); background: rgba(230, 178, 74, 0.12); }
+@keyframes side-flip { from { transform: perspective(200px) rotateY(180deg); } to { transform: perspective(200px) rotateY(0); } }
+
+/* ---------- Tilt-meter: ramka dopasowana do wyniku (limonka → bursztyn → przygaszona czerwień) ---------- */
+.kpi-tilt {
+    --tilt-c: #9fd86a;
+    border-color: color-mix(in srgb, var(--tilt-c) calc(20% + var(--tilt, 0) * 35%), var(--line));
+    box-shadow:
+        inset 0 2px 0 color-mix(in srgb, var(--tilt-c) 45%, transparent),
+        0 0 calc(6px + var(--tilt, 0) * 16px) color-mix(in srgb, var(--tilt-c) 18%, transparent);
+    transition: border-color 0.5s, box-shadow 0.5s;
+}
+.kpi-tilt.tilt-mid { --tilt-c: #d9a441; }
+.kpi-tilt.tilt-high { --tilt-c: #b9545c; }
+
+/* ---------- Kafelki meczów z mini-heatmapą ---------- */
+.match-tiles {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 12px; margin-bottom: 14px;
+}
+.match-tile {
+    position: relative; display: flex; justify-content: space-between; align-items: stretch; gap: 10px; overflow: hidden;
+    min-height: 112px; padding: 12px; border-radius: 16px; color: var(--ink); text-decoration: none;
+    border: 1px solid var(--line); border-left: 3px solid var(--mt-c, var(--muted));
+    background:
+        linear-gradient(90deg, rgba(9, 14, 11, 0.94) 0%, rgba(9, 14, 11, 0.7) 60%, rgba(9, 14, 11, 0.5) 100%),
+        var(--tile-pano, none) center 35% / cover no-repeat,
+        var(--card);
+}
+.match-tile.mt-win { --mt-c: var(--lime); }
+.match-tile.mt-loss { --mt-c: var(--red); }
+/* Hover kafelka: bez ogólnego .match-link:hover (tło card-3 zasłaniało panoramę, a border-color
+   przemalowywał lewy pasek wyniku). Zostaje tło z mapą i kolor wyniku, tylko lekkie rozjaśnienie. */
+.match-tile.match-link:hover {
+    background:
+        linear-gradient(90deg, rgba(9, 14, 11, 0.86) 0%, rgba(9, 14, 11, 0.55) 60%, rgba(9, 14, 11, 0.32) 100%),
+        var(--tile-pano, none) center 35% / cover no-repeat,
+        var(--card);
+    border-color: var(--line-strong);
+    border-left-color: var(--mt-c, var(--muted));
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+}
+.mt-info { display: grid; align-content: space-between; gap: 4px; min-width: 0; }
+.mt-map { font: 700 18px/1.1 var(--hud-font, inherit); text-transform: uppercase; letter-spacing: 0.03em; }
+.mt-score { font-size: 30px; line-height: 1; color: var(--mt-c, var(--ink)); }
+.mt-score i { font-style: normal; opacity: 0.6; margin: 0 2px; }
+.mt-when { color: var(--ink-soft); font-size: 12px; }
+.mt-heat { flex: none; width: 88px; height: 88px; align-self: center; border-radius: 8px; background: rgba(0, 0, 0, 0.35); }
+.mt-heat .mh-kills { fill: #d8ff8a; filter: drop-shadow(0 0 18px rgba(191, 242, 90, 0.95)); }
+
+/* ---------- Callouty na heatmapie (przełącznik warstwy) ---------- */
+.sw-callout { background: none; border: 1.5px solid var(--ink-soft); border-radius: 2px; }
+
+@media (prefers-reduced-motion: reduce) {
+    .app-frame > *, .tl.clutch-pulse::after, .side-flip, .mvp-eq i, .rp-killfeed .kf-row { animation: none !important; }
+    .tl.clutch-pulse::after { opacity: 0.7; }
+}
+
+/* Pasek górny: przy węższym oknie elementy zawijają się zamiast rozpychać stronę w poziomie. */
+.topbar { flex-wrap: wrap; row-gap: 8px; }
+.topbar-right { flex-wrap: wrap; justify-content: flex-end; row-gap: 8px; min-width: 0; }
+
+/* Nazwa miejsca w dymku punktu na radarze. */
+.tt-callout {
+    margin-left: 6px; padding: 1px 6px; border-radius: 4px; font-size: 11px; font-weight: 700; letter-spacing: 0.06em;
+    text-transform: uppercase; color: var(--ink); background: rgba(255, 255, 255, 0.1);
+}
+
+/* Ukryte <svg> z filtrem obrysu radaru nie może zajmować komórki siatki kafelków. */
+.match-tiles > .mt-defs { position: absolute; width: 0; height: 0; overflow: hidden; }

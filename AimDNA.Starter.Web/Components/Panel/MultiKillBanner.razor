@@ -1,0 +1,22 @@
+@* Baner 3K / 4K / ACE w podsumowaniu wybranej rundy, w stylu HUD CS2. Zostaje widoczny, dopóki runda jest wybrana;
+   rodzic daje @key = numer rundy, więc animacja wejścia odpala się przy każdej zmianie rundy. *@
+
+@if (CsVisuals.MultiKill(Kills) is { } mk)
+{
+    <div class="mkb @mk.Css" data-side="@Side" role="note" title="@(mk.Label == "ACE" ? "ACE: cała drużyna przeciwnika zabita przez Ciebie" : $"{Kills} zabójstwa w jednej rundzie")">
+        <span class="mk-skulls" aria-hidden="true">
+            @for (var k = 0; k < Math.Min(Kills, 5); k++)
+            {
+                <i class="ci ic-ui-kill" style="--i:@k"></i>
+            }
+        </span>
+        <span class="mkb-text">@(mk.Label == "ACE" ? $"ACE · {Kills} zabójstw" : $"{Kills} zabójstwa")</span>
+    </div>
+}
+
+@code {
+    [Parameter] public int Kills { get; set; }
+    [Parameter] public int Round { get; set; }
+    /// <summary>Strona gracza w rundzie (CT/T); dashboard ją podaje, baner wystawia ją jako data-side.</summary>
+    [Parameter] public string? Side { get; set; }
+}

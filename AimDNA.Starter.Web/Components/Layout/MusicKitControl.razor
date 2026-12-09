@@ -1,0 +1,82 @@
+@using Microsoft.AspNetCore.Components.Authorization
+@using AimDNA.Ingest
+@inject SteamInventoryService Inventory
+@inject IJSRuntime JS
+
+<div class="music-control" title="Muzyka MVP — gra automatycznie po wybraniu meczu, w tle leci menu główne">
+    <select class="session-select session-select-sm" @onchange="OnMusicKitChanged">
+        <option value="@DefaultMusicKitSlug" selected="@(_selectedSlug == DefaultMusicKitSlug)">@DefaultMusicKitName</option>
+        @foreach (var kit in _ownedMusicKits)
+        {
+            <option value="@kit.Slug" selected="@(kit.Slug == _selectedSlug)">@kit.DisplayName</option>
+        }
+    </select>
+    <span class="mvp-eq" aria-hidden="true" title="Gra muzyka MVP (8 s)"><i></i><i></i><i></i></span>
+    <button type="button" class="btn btn-ghost btn-sm" id="music-toggle" @onclick="ToggleMenuLoop" title="Muzyka menu głównego">@(_menuPlaying ? "⏹" : "▶")</button>
+</div>
+
+@code {
+    private const string DefaultMusicKitSlug = "default";
+    private const string DefaultMusicKitName = "Domyślny zestaw CS2";
+
+    private IReadOnlyList<OwnedMusicKit> _ownedMusicKits = Array.Empty<OwnedMusicKit>();
+    private string _selectedSlug = DefaultMusicKitSlug;
+    private bool _menuPlaying;
+
+    [CascadingParameter] public Task<AuthenticationState>? AuthStateTask { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        var steamId = AuthStateTask is null ? null : SteamClaims.ToProfile((await AuthStateTask).User)?.SteamId;
+        if (steamId is { } id)
+        {
+            _ownedMusicKits = await Inventory.GetOwnedMusicKitsAsync(id);
+            if (_ownedMusicKits.Count > 0)
+            {
+                _selectedSlug = _ownedMusicKits[0].Slug;
+            }
+
+            StateHasChanged();
+        }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+        {
+            return;
+        }
+
+        try
+        {
+            await JS.InvokeVoidAsync("AimDnaAudio.setMusicKit", _selectedSlug);
+        }
+        catch (JSDisconnectedException)
+        {
+        }
+    }
+
+    private async Task ToggleMenuLoop()
+    {
+        _menuPlaying = !_menuPlaying;
+        try
+        {
+            await JS.InvokeVoidAsync(_menuPlaying ? "AimDnaAudio.playMenuLoop" : "AimDnaAudio.stopMenuLoop");
+        }
+        catch (JSDisconnectedException)
+        {
+        }
+    }
+
+    private async Task OnMusicKitChanged(ChangeEventArgs e)
+    {
+        _selectedSlug = e.Value?.ToString() ?? DefaultMusicKitSlug;
+        try
+        {
+            await JS.InvokeVoidAsync("AimDnaAudio.setMusicKit", _selectedSlug);
+        }
+        catch (JSDisconnectedException)
+        {
+        }
+    }
+}

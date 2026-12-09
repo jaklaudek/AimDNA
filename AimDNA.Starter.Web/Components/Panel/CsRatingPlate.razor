@@ -1,0 +1,23 @@
+@* Plakietka CS Rating (Premier) w kolorze tieru, jak w menu CS2. Dla trybu Competitive: nazwa rangi mapy. *@
+
+@if (Rank is { IsPremier: true } premier)
+{
+    var tier = CsVisuals.RatingTier(premier.Rating);
+    var (big, small) = CsVisuals.SplitRating(premier.Rating);
+    <span class="csr csr-@tier.Tier" style="--csr:@tier.Color"
+          title="@Title(premier, tier.Label)">
+        <span class="csr-stripes" aria-hidden="true"><i></i><i></i><i></i></span>
+        <span class="csr-num"><b>@big</b><small>@small</small></span>
+    </span>
+}
+else if (Rank is { RankType: 12 } comp && CsVisuals.CompetitiveRankName(comp.Rating) is { } name)
+{
+    <span class="chip chip-rank" title="Ranga Competitive na tej mapie (z dema)">@name</span>
+}
+
+@code {
+    [Parameter] public PlayerRankDto? Rank { get; set; }
+
+    private static string Title(PlayerRankDto r, string range) =>
+        $"CS Rating (Premier) z dema: {r.Rating} · przedział {range}" + (r.Wins > 0 ? $" · wygrane: {r.Wins}" : "");
+}

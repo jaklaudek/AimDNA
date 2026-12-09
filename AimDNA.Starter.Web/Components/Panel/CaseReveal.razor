@@ -1,0 +1,115 @@
+@* Ocena tygodnia odkrywana jak skrzynka w CS2: taśma z kolorami rzadkości przewija się i zatrzymuje na
+   rzadkości wynikającej z oceny. Animacja odpala się raz na tydzień (localStorage), a „Pomiń” wyłącza ją
+   do końca sesji przeglądarki. Treść (ChildContent) jest pod spodem i odsłania się po zatrzymaniu. *@
+@inject IJSRuntime JS
+@implements IAsyncDisposable
+
+@if (Score is double score)
+{
+    var target = CsVisuals.Rarity(score);
+    <div class="case" @ref="_el" data-case-key="@StorageKey" data-target="@TargetIndex">
+        <div class="case-window" aria-hidden="true">
+            <div class="case-tape">
+                @for (var i = 0; i < Tiles.Count; i++)
+                {
+                    var t = Tiles[i];
+                    <span class="case-tile r-@t.Slug" style="--rc:@t.Color">
+                        <i class="ci ic-ui-trophy"></i>
+                        <small>@t.Name</small>
+                    </span>
+                }
+            </div>
+            <i class="case-marker"></i>
+            <button type="button" class="case-skip">Pomiń</button>
+        </div>
+        <div class="case-result r-@target.Slug" style="--rc:@target.Color" role="status">
+            <span class="case-result-label">@Title</span>
+            <strong class="hud-num">@score.ToString("F0", System.Globalization.CultureInfo.InvariantCulture)</strong>
+            <span class="case-result-rarity">@target.Name</span>
+        </div>
+    </div>
+    <div class="case-content">@ChildContent</div>
+}
+else
+{
+    @ChildContent
+}
+
+@code {
+    private const int TileCount = 44;
+    private const int TargetIndex = 37;
+
+    /// <summary>Ocena 0–100; null = brak skrzynki (np. tydzień bez meczów), wtedy sama treść.</summary>
+    [Parameter] public double? Score { get; set; }
+    [Parameter] public string Title { get; set; } = "Ocena tygodnia";
+    /// <summary>Klucz „już obejrzane” (np. tydzień ISO), żeby animacja nie wracała przy każdej wizycie.</summary>
+    [Parameter] public string StorageKey { get; set; } = "";
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    private ElementReference _el;
+    private string? _armedFor;
+    private IReadOnlyList<(string Slug, string Name, string Color)> Tiles = Array.Empty<(string, string, string)>();
+
+    protected override void OnParametersSet()
+    {
+        if (Score is not double score)
+        {
+            return;
+        }
+
+        // Taśma jak w skrzynce: im wyższa rzadkość, tym rzadziej na taśmie. Deterministycznie z klucza,
+        // żeby prerender i obwód interaktywny miały tę samą taśmę.
+        var weights = new[] { 30, 24, 18, 12, 8, 5, 3 };
+        var rng = new Random(StableHash(StorageKey + score.ToString("F0", System.Globalization.CultureInfo.InvariantCulture)));
+        var tiles = new List<(string, string, string)>(TileCount);
+        for (var i = 0; i < TileCount; i++)
+        {
+            var roll = rng.Next(weights.Sum());
+            var idx = 0;
+            while (roll >= weights[idx])
+            {
+                roll -= weights[idx++];
+            }
+
+            tiles.Add(CsVisuals.RarityLadder[idx]);
+        }
+
+        tiles[TargetIndex] = CsVisuals.Rarity(score);
+        Tiles = tiles;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        var armKey = Score is null ? null : StorageKey + "|" + Score;
+        if (armKey is null || armKey == _armedFor)
+        {
+            return;
+        }
+
+        _armedFor = armKey;
+        try
+        {
+            await JS.InvokeVoidAsync("AimDnaFx.caseReveal", _el);
+        }
+        catch (JSDisconnectedException)
+        {
+        }
+        catch (JSException)
+        {
+            // Brak cs2fx.js: wynik i treść i tak są widoczne (CSS bez klasy is-armed).
+        }
+    }
+
+    private static int StableHash(string s)
+    {
+        var h = 23;
+        foreach (var ch in s)
+        {
+            h = unchecked(h * 31 + ch);
+        }
+
+        return h & 0x7fffffff;
+    }
+
+    public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+}

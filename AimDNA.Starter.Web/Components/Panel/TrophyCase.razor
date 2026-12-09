@@ -1,0 +1,102 @@
+@* Gablotka przy awatarze (jak w profilu CS2): monety z Majorów, medale serwisowe i piny z ekwipunku Steam.
+   Widoczna tylko po zalogowaniu przez Steam; prywatny ekwipunek = sam awatar. *@
+@using AimDNA.Ingest
+@inject SteamProfileService Profiles
+@inject SteamInventoryService Inventory
+
+@if (_user is not null && Compact)
+{
+    @* Kompaktowo (pasek hero): awatar z licznikiem, przedmioty w popoverze po kliknięciu. *@
+    <details class="hero-pop trophy-case tc-compact" data-popover>
+        <summary title="Gablotka: @(_items.Count == 0 ? "pusta" : $"{_items.Count} przedm.")" aria-label="Gablotka">
+            <span class="steam-avatar tc-avatar">
+                <span>@Initial(_user.Name)</span>
+                @if (_user.AvatarUrl is not null)
+                {
+                    <img src="@_user.AvatarUrl" alt="" referrerpolicy="no-referrer" onerror="this.remove()" />
+                }
+            </span>
+            <span class="tc-count">@_items.Count</span>
+        </summary>
+        <div class="hero-pop-panel tc-shelf">
+            <span class="tc-label">Gablotka</span>
+            <div class="tc-items">
+                @if (_items.Count == 0)
+                {
+                    <span class="tc-empty" title="Ekwipunek CS2 jest prywatny albo nie ma w nim monet, medali ani pinów.">pusta</span>
+                }
+                @foreach (var item in _items)
+                {
+                    <span class="tc-item tc-@item.Kind" title="@item.Name" style="@(item.RarityColor is null ? "" : $"--tc-glow:{item.RarityColor}")">
+                        <img src="@item.IconUrl" alt="@item.Name" width="40" height="40" loading="lazy" referrerpolicy="no-referrer" onerror="this.parentElement.remove()" />
+                    </span>
+                }
+            </div>
+        </div>
+    </details>
+}
+else if (_user is not null)
+{
+    <aside class="trophy-case" aria-label="Gablotka">
+        <span class="steam-avatar tc-avatar">
+            <span>@Initial(_user.Name)</span>
+            @if (_user.AvatarUrl is not null)
+            {
+                <img src="@_user.AvatarUrl" alt="" referrerpolicy="no-referrer" onerror="this.remove()" />
+            }
+        </span>
+        <div class="tc-shelf">
+            <span class="tc-label">Gablotka</span>
+            <div class="tc-items">
+                @if (_items.Count == 0)
+                {
+                    <span class="tc-empty" title="Ekwipunek CS2 jest prywatny albo nie ma w nim monet, medali ani pinów.">pusta</span>
+                }
+                @foreach (var item in _items.Take(MaxItems))
+                {
+                    <span class="tc-item tc-@item.Kind" title="@item.Name" style="@(item.RarityColor is null ? "" : $"--tc-glow:{item.RarityColor}")">
+                        <img src="@item.IconUrl" alt="@item.Name" width="40" height="40" loading="lazy" referrerpolicy="no-referrer" onerror="this.parentElement.remove()" />
+                    </span>
+                }
+                @if (_items.Count > MaxItems)
+                {
+                    <span class="tc-more" title="@string.Join("\n", _items.Skip(MaxItems).Select(i => i.Name))">+@(_items.Count - MaxItems)</span>
+                }
+            </div>
+        </div>
+    </aside>
+}
+
+@code {
+    private const int MaxItems = 6;
+
+    /// <summary>Ikona z licznikiem i popover zamiast stałego rzędu przedmiotów.</summary>
+    [Parameter] public bool Compact { get; set; }
+
+    [CascadingParameter] public Task<AuthenticationState>? AuthStateTask { get; set; }
+
+    private SteamProfile? _user;
+    private IReadOnlyList<ShowcaseItem> _items = Array.Empty<ShowcaseItem>();
+
+    protected override async Task OnInitializedAsync()
+    {
+        var claimed = AuthStateTask is null ? null : SteamClaims.ToProfile((await AuthStateTask).User);
+        if (claimed is null)
+        {
+            return;
+        }
+
+        _user = await Profiles.GetAsync(claimed.SteamId);
+        try
+        {
+            _items = await Inventory.GetShowcaseAsync(claimed.SteamId);
+        }
+        catch
+        {
+            _items = Array.Empty<ShowcaseItem>();
+        }
+    }
+
+    private static string Initial(string name) =>
+        string.IsNullOrWhiteSpace(name) ? "?" : char.ToUpperInvariant(name.Trim()[0]).ToString();
+}

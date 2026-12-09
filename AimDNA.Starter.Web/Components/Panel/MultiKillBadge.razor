@@ -1,0 +1,18 @@
+@* Odznaka 3K / 4K / ACE z ikoną HUD kill_3–5 (zasoby CS2). Nic nie renderuje poniżej trzech zabójstw. *@
+
+@if (CsVisuals.MultiKill(Kills) is { } mk)
+{
+    <span class="mk @mk.Css @(Compact ? "mk-compact" : "")" title="@Title(mk.Label)">
+        <i class="mk-card" style="background-image:url('@mk.Icon')" aria-hidden="true"></i>
+        <b>@mk.Label</b>
+    </span>
+}
+
+@code {
+    [Parameter] public int Kills { get; set; }
+    [Parameter] public bool Compact { get; set; }
+
+    private string Title(string label) => label == "ACE"
+        ? "ACE: cała drużyna przeciwnika zabita przez Ciebie w jednej rundzie"
+        : $"{label}: {Kills} zabójstwa w jednej rundzie";
+}

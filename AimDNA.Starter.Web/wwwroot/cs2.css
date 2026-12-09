@@ -1,0 +1,240 @@
+/* Detale wizualne w stylu CS2: pasek rund, odznaki, CS Rating, gablotka, skrzynka,
+   akcent mapy, font HUD. */
+
+:root {
+    --hud-font: "Barlow Condensed", "Bahnschrift SemiCondensed", "Arial Narrow", system-ui, sans-serif;
+    --side-ct: #5d9cec;
+    --side-t: #e6b24a;
+    --map-accent: var(--lime);
+}
+
+/* ---------- Akcent koloru dopasowany do mapy (z panoramy) ----------
+   :has() tylko na bezpośrednim dziecku .app-frame — :root:has(...) unieważniał style całej strony przy każdej
+   zmianie DOM-u (Blazor), co było jedną z przyczyn lagów. */
+.app-frame:has(> .pano[data-map="de_ancient"])  { --map-accent: #79c46e; }
+.app-frame:has(> .pano[data-map="de_anubis"])   { --map-accent: #4fc9b8; }
+.app-frame:has(> .pano[data-map="de_cache"])    { --map-accent: #7fb4d9; }
+.app-frame:has(> .pano[data-map="de_dust2"])    { --map-accent: #e0b070; }
+.app-frame:has(> .pano[data-map="de_inferno"])  { --map-accent: #e8875a; }
+.app-frame:has(> .pano[data-map="de_mirage"])   { --map-accent: #e8c06a; }
+.app-frame:has(> .pano[data-map="de_nuke"])     { --map-accent: #45cde8; }
+.app-frame:has(> .pano[data-map="de_overpass"]) { --map-accent: #9cc96f; }
+.app-frame:has(> .pano[data-map="de_train"])    { --map-accent: #d29a6c; }
+.app-frame:has(> .pano[data-map="de_vertigo"])  { --map-accent: #84aee6; }
+
+.hero { border-color: color-mix(in srgb, var(--map-accent) 28%, var(--line)); }
+.hero::after {
+    content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 3px; pointer-events: none;
+    background: linear-gradient(90deg, var(--map-accent), color-mix(in srgb, var(--map-accent) 0%, transparent) 70%);
+    opacity: 0.85;
+}
+.hero .chip-map {
+    color: var(--map-accent);
+    border-color: color-mix(in srgb, var(--map-accent) 45%, transparent);
+    background: color-mix(in srgb, var(--map-accent) 12%, transparent);
+}
+.kpi { box-shadow: inset 0 2px 0 color-mix(in srgb, var(--map-accent) 35%, transparent); }
+
+/* Panorama: bez filtra blur i bez parallaxu przez zmienną na <html>. Zmienna --scroll-y ustawiana co klatkę
+   przeliczała style całego dokumentu, a rozmyta pełnoekranowa warstwa była malowana od nowa — główne źródło
+   lagów przy przewijaniu. Panorama zostaje statyczna (jak w blazor.css), tylko odrobinę mocniejsza. */
+.pano { opacity: 0.13; }
+
+/* ---------- Cyfry w stylu HUD ---------- */
+.kpi-value, .hud-num, .rh-n, .rh-kd, .eco-n, .sb-score, .sb-half b, .round-sum b,
+.sb-table td.num, .best-weapon-metrics strong, .csr-num, .case-result strong {
+    font-family: var(--hud-font);
+    font-variant-numeric: tabular-nums lining-nums;
+}
+.kpi-value { font-size: 42px; font-weight: 700; letter-spacing: 0; }
+.sb-table td.num { font-size: 15px; font-weight: 600; }
+.is-counting { color: var(--map-accent); transition: color 0.4s; }
+
+/* ---------- Pasek historii rund (tablica wyników CS2) ---------- */
+.rh { display: flex; gap: 10px; align-items: stretch; margin: 4px 0 14px; }
+.rh-labels {
+    display: grid; grid-template-rows: 18px 30px 30px; padding-top: 0; flex: none;
+    font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted);
+}
+.rh-labels span:first-child { grid-row: 2; align-self: center; }
+.rh-labels span:last-child { grid-row: 3; align-self: center; }
+.rh-track { display: flex; gap: 3px; overflow-x: auto; padding-bottom: 4px; scrollbar-width: thin; }
+.rh-col {
+    position: relative; flex: none; width: 34px;
+    display: grid; grid-template-rows: 18px 30px 30px 16px 14px; justify-items: center; align-items: center;
+    padding: 0; border: 0; border-radius: 8px; background: transparent; color: var(--ink); cursor: pointer;
+    font: inherit;
+}
+.rh-cell {
+    width: 30px; height: 28px; display: grid; place-items: center; border-radius: 6px;
+    background: rgba(255, 255, 255, 0.035); border: 1px solid rgba(255, 255, 255, 0.05);
+}
+.rh-col.is-win .rh-cell-us, .rh-col.is-loss .rh-cell-them { background: rgba(255, 255, 255, 0.08); }
+.rh-ico { width: 18px; height: 18px; vertical-align: 0; }
+.rh-ico.side-ct { color: var(--side-ct); filter: drop-shadow(0 0 4px rgba(93, 156, 236, 0.55)); }
+.rh-ico.side-t { color: var(--side-t); filter: drop-shadow(0 0 4px rgba(230, 178, 74, 0.55)); }
+.rh-n { font-size: 13px; font-weight: 600; color: var(--muted); line-height: 1; }
+.rh-kd { font-size: 11px; color: var(--muted); opacity: 0.8; line-height: 1; }
+.rh-col:hover .rh-cell { border-color: var(--line-strong); }
+.rh-col.is-active .rh-cell { border-color: var(--map-accent); box-shadow: 0 0 0 1px var(--map-accent) inset; }
+.rh-col.is-active .rh-n { color: var(--map-accent); }
+.rh-col:focus-visible { outline: 2px solid var(--map-accent); outline-offset: 2px; }
+.rh-half { flex: none; width: 2px; margin: 18px 6px 30px; border-radius: 2px; background: var(--line-strong); }
+.rh-mk { height: 18px; display: grid; place-items: center; }
+
+/* ---------- Odznaki 3K / 4K / ACE ---------- */
+.mk {
+    --mk: #8fc8ff;
+    display: inline-flex; align-items: center; gap: 6px; padding: 3px 9px 3px 7px; border-radius: 6px;
+    font-family: var(--hud-font); font-weight: 700; font-size: 14px; letter-spacing: 0.05em; line-height: 1;
+    color: var(--mk);
+    background: color-mix(in srgb, var(--mk) 14%, rgba(8, 12, 10, 0.85));
+    border: 1px solid color-mix(in srgb, var(--mk) 45%, transparent);
+}
+.mk-3k { --mk: #8fc8ff; }
+.mk-4k { --mk: #c58bff; }
+.mk-ace { --mk: #ffd54f; }
+.mk-skulls { display: inline-flex; gap: 1px; }
+.mk-skulls .ci { width: 12px; height: 12px; vertical-align: 0; }
+.mk-compact { padding: 1px 4px; font-size: 10.5px; border-radius: 4px; gap: 0; }
+.mk-compact .mk-skulls { display: none; }
+
+/* Baner multi-killa w podsumowaniu rundy (prawa strona .round-sum), zostaje przy wybranej rundzie. */
+.round-sum:has(.mkb) { align-items: center; }
+.mkb {
+    --mk: #8fc8ff;
+    margin-left: auto; display: flex; align-items: center; gap: 12px; padding: 0 8px;
+}
+/* Kolor zabitej drużyny: grasz T → czaszki CT (niebieskie), grasz CT → czaszki T (pomarańczowe). */
+.mkb[data-side="T"] { --mk: var(--side-ct); }
+.mkb[data-side="CT"] { --mk: var(--side-t); }
+.mkb .mk-skulls { gap: 4px; }
+.mkb .mk-skulls .ci {
+    width: 22px; height: 22px; color: var(--mk);
+    animation: mk-skull 0.25s ease-out backwards; animation-delay: calc(var(--i) * 70ms + 150ms);
+}
+.mkb-text {
+    font-family: var(--hud-font); font-size: 20px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase;
+    color: var(--mk); animation: mk-skull 0.3s ease-out backwards; animation-delay: 0.45s;
+}
+@keyframes mk-slide { from { transform: scaleX(0.6); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes mk-skull { from { opacity: 0; transform: translateY(6px) scale(0.7); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .mkb, .mkb .mk-skulls .ci { animation: none; } }
+
+/* ---------- Plakietka CS Rating (Premier) ---------- */
+.csr {
+    --csr: #b0c3d9;
+    display: inline-flex; align-items: stretch; height: 30px; vertical-align: middle;
+    filter: drop-shadow(0 0 10px color-mix(in srgb, var(--csr) 35%, transparent));
+}
+.csr-stripes { display: flex; gap: 2px; margin-right: 2px; }
+.csr-stripes i { width: 4px; background: var(--csr); transform: skewX(-14deg); opacity: 0.55; }
+.csr-stripes i:nth-child(2) { opacity: 0.75; }
+.csr-stripes i:nth-child(3) { opacity: 1; }
+.csr-num {
+    display: inline-flex; align-items: baseline; gap: 0; padding: 0 12px 0 10px;
+    color: var(--csr); font-weight: 700; line-height: 1;
+    background: linear-gradient(90deg, color-mix(in srgb, var(--csr) 26%, #0b0f0d), color-mix(in srgb, var(--csr) 10%, #0b0f0d));
+    clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%);
+}
+/* Jak w CS2: setki mniejsze, ale na tej samej linii bazowej co tysiące. */
+.csr-num { line-height: 30px; }
+.csr-num b { font-size: 24px; line-height: 30px; }
+.csr-num small { font-size: 17px; line-height: 30px; opacity: 0.9; }
+.csr-gold .csr-num { text-shadow: 0 0 8px rgba(254, 215, 0, 0.5); }
+.hero h1 .csr { margin-left: 12px; transform: translateY(-3px); }
+.chip-rank { color: var(--yellow); border-color: rgba(255, 213, 79, 0.3); }
+
+/* ---------- Gablotka przy awatarze ---------- */
+.hero:has(.trophy-case) { display: flex; gap: 24px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+.trophy-case {
+    position: relative; z-index: 1; display: flex; gap: 14px; align-items: center;
+    padding: 12px 14px; border-radius: 16px; background: rgba(8, 12, 10, 0.78); border: 1px solid var(--line);
+}
+.tc-avatar { width: 64px; height: 64px; border-radius: 12px; font-size: 26px; box-shadow: 0 0 0 2px var(--map-accent); }
+.tc-shelf { display: grid; gap: 6px; }
+.tc-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.1em; color: var(--muted); }
+.tc-items { display: flex; gap: 6px; align-items: center; min-height: 44px; }
+.tc-item {
+    --tc-glow: #b0c3d9;
+    width: 44px; height: 44px; display: grid; place-items: center; border-radius: 10px;
+    background: radial-gradient(circle at 50% 60%, color-mix(in srgb, var(--tc-glow) 28%, transparent), rgba(255, 255, 255, 0.03) 70%);
+    border: 1px solid color-mix(in srgb, var(--tc-glow) 30%, transparent);
+    transition: transform 0.15s;
+}
+.tc-item:hover { transform: translateY(-2px) scale(1.06); }
+.tc-item img { width: 40px; height: 40px; object-fit: contain; }
+.tc-more, .tc-empty { font-size: 12px; color: var(--muted); padding: 0 4px; }
+@media (max-width: 760px) { .trophy-case { width: 100%; } }
+
+/* ---------- Skrzynka z oceną tygodnia ---------- */
+.case { display: grid; gap: 10px; margin-bottom: 14px; }
+.case-window {
+    position: relative; overflow: hidden; height: 118px; border-radius: 14px;
+    background: #0a0e0c; border: 1px solid var(--line);
+    -webkit-mask: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent);
+    mask: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent);
+}
+.case-tape { display: flex; gap: 6px; padding: 10px 0; width: max-content; will-change: transform; }
+.case-tile {
+    --rc: #b0c3d9;
+    flex: none; width: 112px; height: 96px; border-radius: 8px; display: grid; place-items: center; align-content: center; gap: 6px;
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.05), color-mix(in srgb, var(--rc) 22%, #0b0f0d));
+    border-bottom: 4px solid var(--rc); color: var(--rc);
+}
+.case-tile .ci { width: 34px; height: 34px; }
+.case-tile small { font-size: 10px; color: var(--ink-soft); text-align: center; padding: 0 6px; line-height: 1.15; }
+.case-marker {
+    position: absolute; left: 50%; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--yellow);
+    box-shadow: 0 0 10px var(--yellow);
+}
+.case-skip {
+    position: absolute; right: 10px; bottom: 8px; z-index: 2;
+    padding: 4px 10px; border-radius: 8px; border: 1px solid var(--line-strong); background: rgba(0, 0, 0, 0.6);
+    color: var(--ink); font: inherit; font-size: 12px; cursor: pointer;
+}
+.case-result {
+    --rc: #b0c3d9;
+    display: none; align-items: baseline; gap: 12px; padding: 10px 16px; border-radius: 12px;
+    background: linear-gradient(90deg, color-mix(in srgb, var(--rc) 24%, transparent), transparent 70%);
+    border-left: 4px solid var(--rc);
+}
+.case-result-label { font-size: 12px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
+.case-result strong { font-size: 34px; color: var(--rc); line-height: 1; }
+.case-result-rarity { color: var(--rc); font-weight: 600; }
+/* Bez JS (albo przed nim): od razu wynik i treść, bez taśmy. */
+.case:not(.is-armed) .case-window { display: none; }
+.case:not(.is-armed) .case-result, .case.is-done .case-result { display: flex; }
+.case.is-done .case-window { display: none; }
+.case.is-done .case-result { animation: case-pop 0.6s cubic-bezier(0.2, 1.3, 0.4, 1); }
+.case.is-armed:not(.is-done) + .case-content { filter: blur(6px) grayscale(0.4); opacity: 0.45; pointer-events: none; user-select: none; }
+.case-content { transition: filter 0.5s, opacity 0.5s; }
+@keyframes case-pop { 0% { transform: scale(0.92); box-shadow: 0 0 0 0 var(--rc); } 50% { box-shadow: 0 0 40px 4px color-mix(in srgb, var(--rc) 45%, transparent); } 100% { transform: none; box-shadow: none; } }
+
+/* ---------- Kursor = celownik gracza (replay i heatmapa) ---------- */
+.rp-map, .rp-stage canvas, .hm-canvas { cursor: var(--xhair-cursor, crosshair); }
+
+/* ---------- Skiny na kartach broni ---------- */
+.skin-img { display: block; height: 34px; width: auto; max-width: 92px; object-fit: contain; filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.5)); }
+.best-runner .skin-img { height: 44px; max-width: 110px; }
+
+/* ---------- Drobne: legenda rund, nagłówek replayu ---------- */
+.rounds-legend .ci { width: 14px; height: 14px; vertical-align: -2px; margin-right: 3px; color: var(--ink-soft); }
+.dot.rh-dot-ct { background: var(--side-ct); }
+.dot.rh-dot-t { background: var(--side-t); }
+.replay-round { display: flex; gap: 10px; align-items: center; }
+.goal-card.goal-achieved { box-shadow: inset 0 0 0 1px rgba(191, 242, 90, 0.35), 0 0 22px rgba(191, 242, 90, 0.08); }
+.ci[hidden] { display: none; }
+
+/* Hero: chipy wyśrodkowane w pionie (chip z share code jest wyższy i rozciągał resztę),
+   lead w jednej linii na szerokim ekranie. */
+.chips { align-items: center; }
+.chips .chip { display: inline-flex; align-items: center; line-height: 1.2; min-height: 30px; }
+.hero .lead { max-width: none; }
+.hero h1 .csr { transform: none; vertical-align: -2px; }
+
+/* Pasek sekcji: zakładki rozciągnięte równo na całą szerokość (na wąskim ekranie przewijanie). */
+@media (min-width: 900px) {
+    .dash-nav-row { overflow-x: visible; }
+    .dash-nav-row .dash-tab { flex: 1 1 0; min-width: 0; text-align: center; white-space: nowrap; }
+}
