@@ -1,0 +1,200 @@
+@inject RoundReplayService Replay
+@inject MatchEventsService Events
+@inject IJSRuntime JS
+@implements IAsyncDisposable
+
+<section class="@(Embedded ? "replay-embedded" : "card replay-card")" id="replay" data-nav="@(Embedded ? null : "Replay 2D")">
+    @if (Embedded)
+    {
+        @* Podzakładka „Replay 2D” w karcie Rundy: bez własnej karty, runda z paska rund; select ukryty, zostaje dla skrótów [ ]. *@
+        <div class="replay-embedded-tools">
+        @if (Rounds.Count > 0)
+        {
+            <div class="replay-round replay-round-hidden">
+                <label class="sr-only" for="replayRound">Runda do odtworzenia</label>
+                @if (Rounds.FirstOrDefault(x => x.Round == _round) is { Kills: >= 3 } mkRound)
+                {
+                    <MultiKillBadge Kills="mkRound.Kills" />
+                }
+                <select id="replayRound" class="session-select session-select-sm" value="@_round" @onchange="OnRoundChanged">
+                    @foreach (var r in Rounds)
+                    {
+                        <option value="@r.Round">Runda @r.Round · @(r.Result ?? "—") · @r.Kills/@r.Deaths@(CsVisuals.MultiKill(r.Kills) is { } mk ? " · " + mk.Label : "")</option>
+                    }
+                </select>
+            </div>
+        }
+            <span class="muted replay-keys">Skróty: <kbd>Spacja</kbd> start/pauza · <kbd>←</kbd> <kbd>→</kbd> ±2 s · <kbd>[</kbd> <kbd>]</kbd> runda · <kbd>?</kbd> wszystkie</span>
+        </div>
+    }
+    else
+    {
+    <CardHead Title="Odtwarzanie rundy 2D">
+        <InfoContent>Ruch gracza na radarze z nałożonym śladem myszy: kolor i grubość ścieżki to prędkość obrotu celownika, panel obok pokazuje ruch celownika z ostatnich sekund. Skróty działają, gdy replay jest na ekranie: <kbd>Spacja</kbd> start/pauza, <kbd>←</kbd> <kbd>→</kbd> ±2 s, <kbd>[</kbd> <kbd>]</kbd> poprzednia/następna runda, <kbd>?</kbd> wszystkie skróty.</InfoContent>
+        <ChildContent>
+        @if (Rounds.Count > 0)
+        {
+            <div class="replay-round">
+                <label class="sr-only" for="replayRound">Runda do odtworzenia</label>
+                @if (Rounds.FirstOrDefault(x => x.Round == _round) is { Kills: >= 3 } mkRound)
+                {
+                    <MultiKillBadge Kills="mkRound.Kills" />
+                }
+                <select id="replayRound" class="session-select session-select-sm" value="@_round" @onchange="OnRoundChanged">
+                    @foreach (var r in Rounds)
+                    {
+                        <option value="@r.Round">Runda @r.Round · @(r.Result ?? "—") · @r.Kills/@r.Deaths@(CsVisuals.MultiKill(r.Kills) is { } mk ? " · " + mk.Label : "")</option>
+                    }
+                </select>
+            </div>
+        }
+        </ChildContent>
+    </CardHead>
+
+    }
+
+    @if (_data is null)
+    {
+        <EmptyState Icon="replay" Compact="true"
+                    Title="Tej rundy nie da się odtworzyć"
+                    Text="Demo nie ma zdarzeń tej rundy albo SteamID gracza. Wybierz inną rundę z listy powyżej lub zaimportuj mecz ponownie." />
+    }
+    else
+    {
+        @if (_data.Track is null && Embedded)
+        {
+            <span class="chip chip-muted replay-approx" title="Ten mecz nie ma zapisanego śladu ruchu i myszy (zaimportowany bez logów albo przed dodaniem odtwarzania). Pokazuję trasę przybliżoną z pozycji strzałów i zabójstw. Ponowny import meczu z logami doda pełny ślad.">Trasa przybliżona · bez śladu myszy</span>
+        }
+        else if (_data.Track is null)
+        {
+            <p class="replay-note">Ten mecz nie ma zapisanego śladu ruchu i myszy (zaimportowany bez logów albo przed dodaniem odtwarzania). Pokazuję trasę przybliżoną z pozycji strzałów i zabójstw. Ponowny import meczu z logami doda pełny ślad.</p>
+        }
+        else if (!_data.SyncPassed)
+        {
+            <p class="replay-note replay-note-warn">Synchronizacja logu myszy z demem nie przeszła bramek jakości, więc ślad myszy może być przesunięty względem ruchu na mapie.</p>
+        }
+        @if (!_mounted)
+        {
+            <Skeleton Kind="canvas" Label="Wczytywanie odtwarzania rundy…" Class="replay-skel" />
+        }
+        <div class="replay @(_mounted ? "" : "replay-pending") @(_data.Track is null ? "replay-no-track" : null)" @ref="_host"></div>
+    }
+</section>
+
+@code {
+    [Parameter, EditorRequired] public string? SessionId { get; set; }
+
+    /// <summary>Tryb podzakładki karty Rundy: bez własnej karty, select rundy ukryty (zostaje dla skrótów [ ]).</summary>
+    [Parameter] public bool Embedded { get; set; }
+
+    /// <summary>Zmiana rundy w samym replayu (select / skróty [ ]) — dashboard przestawia wtedy pasek rund.</summary>
+    [Parameter] public EventCallback<int> OnRoundChange { get; set; }
+
+    private IReadOnlyList<RoundSummaryDto> Rounds = Array.Empty<RoundSummaryDto>();
+
+    /// <summary>Round picked elsewhere on the dashboard (timeline); the replay follows it until changed here.</summary>
+    [Parameter] public int Round { get; set; }
+
+    private ElementReference _host;
+    private RoundReplayDto? _data;
+    private string? _loadedSession;
+    private int _parentRound;
+    private int _round;
+    private bool _mountPending;
+    private bool _mounted;
+
+    protected override void OnParametersSet()
+    {
+        if (SessionId != _loadedSession)
+        {
+            _loadedSession = SessionId;
+            Rounds = string.IsNullOrWhiteSpace(SessionId) ? Array.Empty<RoundSummaryDto>() : Events.GetRounds(SessionId);
+            _parentRound = Round;
+            Load(Round > 0 ? Round : Rounds.FirstOrDefault()?.Round ?? 0);
+        }
+        else if (Round != _parentRound)
+        {
+            _parentRound = Round;
+            Load(Round);
+        }
+    }
+
+    private async Task OnRoundChanged(ChangeEventArgs e)
+    {
+        if (int.TryParse(e.Value?.ToString(), out var r))
+        {
+            Load(r);
+            if (OnRoundChange.HasDelegate)
+            {
+                _parentRound = r;
+                await OnRoundChange.InvokeAsync(r);
+            }
+        }
+    }
+
+    private void Load(int round)
+    {
+        _round = round;
+        _data = string.IsNullOrWhiteSpace(SessionId) || round <= 0 ? null : Replay.GetReplay(SessionId, round);
+        _mountPending = true;
+        _mounted = false;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!_mountPending)
+        {
+            return;
+        }
+
+        _mountPending = false;
+        if (_data is null)
+        {
+            return;
+        }
+
+        // replay.js is a deferred script: on the very first paint it may not be evaluated yet.
+        for (var attempt = 0; attempt < 5; attempt++)
+        {
+            try
+            {
+                await JS.InvokeVoidAsync("AimDnaReplay.mount", _host, _data);
+                _mounted = true;
+                StateHasChanged();
+                return;
+            }
+            catch (JSDisconnectedException)
+            {
+                return;
+            }
+            catch (JSException)
+            {
+                await Task.Delay(250);
+            }
+        }
+
+        // Skrypt się nie załadował: chowamy szkielet, żeby nie pulsował w nieskończoność.
+        _mounted = true;
+        StateHasChanged();
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        try
+        {
+            if (_data is not null)
+            {
+                await JS.InvokeVoidAsync("AimDnaReplay.unmount", _host);
+            }
+        }
+        catch (JSDisconnectedException)
+        {
+        }
+        catch (JSException)
+        {
+        }
+        catch (InvalidOperationException)
+        {
+        }
+    }
+}

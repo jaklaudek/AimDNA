@@ -1,0 +1,124 @@
+{
+  "de_ancient": {
+    "name": "Ancient",
+    "radar": "maps/radars/de_ancient.png",
+    "posX": -2953,
+    "posY": 2164,
+    "scale": 5,
+    "icon": "maps/icons/de_ancient.png",
+    "panorama": "maps/panorama/de_ancient.jpg"
+  },
+  "de_anubis": {
+    "name": "Anubis",
+    "radar": "maps/radars/de_anubis.png",
+    "posX": -2796,
+    "posY": 3328,
+    "scale": 5.22,
+    "icon": "maps/icons/de_anubis.png",
+    "panorama": "maps/panorama/de_anubis.jpg"
+  },
+  "de_cache": {
+    "name": "Cache",
+    "radar": "maps/radars/de_cache.png",
+    "posX": -2000,
+    "posY": 3250,
+    "scale": 5.5,
+    "icon": "maps/icons/de_cache.png",
+    "panorama": "maps/panorama/de_cache.jpg"
+  },
+  "de_dust2": {
+    "name": "Dust II",
+    "radar": "maps/radars/de_dust2.png",
+    "posX": -2476,
+    "posY": 3239,
+    "scale": 4.4,
+    "icon": "maps/icons/de_dust2.png",
+    "panorama": "maps/panorama/de_dust2.jpg",
+    "wingmanCrop": { "x": 520, "y": 40, "w": 480, "h": 480 },
+    "callouts": [
+      { "name": "A", "x": 812, "y": 170 },
+      { "name": "B", "x": 212, "y": 130 },
+      { "name": "CT Spawn", "x": 624, "y": 232 },
+      { "name": "T Spawn", "x": 392, "y": 930 },
+      { "name": "Long A", "x": 884, "y": 560 },
+      { "name": "Pit", "x": 975, "y": 330 },
+      { "name": "Long Doors", "x": 712, "y": 640 },
+      { "name": "Outside Long", "x": 640, "y": 760 },
+      { "name": "Short / Catwalk", "x": 722, "y": 372 },
+      { "name": "Mid", "x": 470, "y": 560 },
+      { "name": "Mid Doors", "x": 540, "y": 300 },
+      { "name": "Top Mid", "x": 440, "y": 760 },
+      { "name": "B Doors", "x": 300, "y": 220 },
+      { "name": "Upper Tunnels", "x": 128, "y": 660 },
+      { "name": "Lower Tunnels", "x": 372, "y": 412 },
+      { "name": "Outside Tunnels", "x": 196, "y": 800 },
+      { "name": "Goose", "x": 880, "y": 118 },
+      { "name": "Xbox", "x": 496, "y": 412 }
+    ]
+  },
+  "de_inferno": {
+    "name": "Inferno",
+    "radar": "maps/radars/de_inferno.png",
+    "posX": -2087,
+    "posY": 3870,
+    "scale": 4.9,
+    "icon": "maps/icons/de_inferno.png",
+    "panorama": "maps/panorama/de_inferno.jpg",
+    "wingmanCrop": { "x": 520, "y": 420, "w": 480, "h": 480 }
+  },
+  "de_mirage": {
+    "name": "Mirage",
+    "radar": "maps/radars/de_mirage.png",
+    "posX": -3230,
+    "posY": 1713,
+    "scale": 5,
+    "icon": "maps/icons/de_mirage.png",
+    "panorama": "maps/panorama/de_mirage.jpg"
+  },
+  "de_nuke": {
+    "name": "Nuke",
+    "radar": "maps/radars/de_nuke.png",
+    "posX": -3453,
+    "posY": 2887,
+    "scale": 7,
+    "icon": "maps/icons/de_nuke.png",
+    "radarLower": "maps/radars/de_nuke_lower.png",
+    "lowerBelow": -495,
+    "panorama": "maps/panorama/de_nuke.jpg",
+    "wingmanCrop": { "x": 380, "y": 300, "w": 480, "h": 480 }
+  },
+  "de_overpass": {
+    "name": "Overpass",
+    "radar": "maps/radars/de_overpass.png",
+    "posX": -4831,
+    "posY": 1781,
+    "scale": 5.2,
+    "icon": "maps/icons/de_overpass.png",
+    "panorama": "maps/panorama/de_overpass.jpg",
+    "wingmanCrop": { "x": 450, "y": 40, "w": 500, "h": 500 }
+  },
+  "de_train": {
+    "name": "Train",
+    "radar": "maps/radars/de_train.png",
+    "posX": -2308,
+    "posY": 2078,
+    "scale": 4.082077,
+    "icon": "maps/icons/de_train.png",
+    "radarLower": "maps/radars/de_train_lower.png",
+    "lowerBelow": -50,
+    "panorama": "maps/panorama/de_train.jpg",
+    "wingmanCrop": { "x": 420, "y": 280, "w": 480, "h": 520 }
+  },
+  "de_vertigo": {
+    "name": "Vertigo",
+    "radar": "maps/radars/de_vertigo.png",
+    "posX": -3168,
+    "posY": 1762,
+    "scale": 4,
+    "icon": "maps/icons/de_vertigo.png",
+    "radarLower": "maps/radars/de_vertigo_lower.png",
+    "lowerBelow": 11700,
+    "panorama": "maps/panorama/de_vertigo.jpg",
+    "wingmanCrop": { "x": 520, "y": 360, "w": 460, "h": 500 }
+  }
+}
