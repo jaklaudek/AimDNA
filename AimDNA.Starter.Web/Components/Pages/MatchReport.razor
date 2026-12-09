@@ -1,0 +1,334 @@
+@page "/report/{Id}"
+@using System.Globalization
+@using AimDNA.Starter.Web.Components.Panel
+@inject FeatureDashboardService Features
+@inject MatchEventsService Events
+@inject IJSRuntime JS
+
+<PageTitle>@AppBranding.Name · Raport meczu @(_session?.MapName ?? Id)</PageTitle>
+
+<div class="report-actions" data-html2canvas-ignore>
+    <a class="btn btn-sm btn-ghost" href="/blazor?match=@Uri.EscapeDataString(Id ?? "")">← Dashboard</a>
+    <button type="button" class="btn btn-sm btn-primary" @onclick="PrintAsync">Zapisz jako PDF</button>
+    <button type="button" class="btn btn-sm" @onclick="PngAsync">Pobierz PNG</button>
+    <a class="btn btn-sm" href="/api/features/@Uri.EscapeDataString(Id ?? "")/export.zip" download>CSV (pełny, ZIP)</a>
+    @if (!string.IsNullOrEmpty(_msg))
+    {
+        <span class="muted">@_msg</span>
+    }
+</div>
+
+@if (_session is null)
+{
+    <section class="card"><p class="muted">Nie znaleziono meczu „@Id”.</p></section>
+}
+else
+{
+    <article class="report" id="match-report">
+        <header class="report-head">
+            <div>
+                <p class="report-brand">@AppBranding.Name · raport meczu</p>
+                <h1>@(_map?.Name ?? _session.MapName ?? "Mecz") <span class="report-score @_session.Result">@ScoreText</span></h1>
+                <p class="report-meta">
+                    Gracz: <b>@(_session.LocalPlayerName ?? "—")</b>
+                    · Tryb: @GameModeLabels.DisplayName(_mode)
+                    @if (_session.EndedUtc is { } ended)
+                    {
+                        <span> · @ended.ToLocalTime().ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)</span>
+                    }
+                    · Synchronizacja: <b class="@(_session.SyncStatus == SyncStatuses.NoLogs ? "" : _session.SyncPassed ? "ok" : "fail")">@SyncText</b>
+                </p>
+            </div>
+            @if (_radar is not null)
+            {
+                <div class="report-overall">
+                    <small>Wynik ogólny</small>
+                    <b>@_radar.Overall.ToString("F0", CultureInfo.InvariantCulture)</b>
+                    <span>@_radar.Archetype</span>
+                </div>
+            }
+        </header>
+
+        <SyncWarningBanner SessionId="@Id" Compact="true" />
+
+        <section class="report-kpis">
+            @if (_hltv is not null)
+            {
+                <div><small>Rating 2.0</small><b>@_hltv.Rating20.ToString("F2", CultureInfo.InvariantCulture)</b></div>
+                <div><small>KAST</small><b>@_hltv.KastPercent.ToString("F0", CultureInfo.InvariantCulture)%</b></div>
+                <div><small>ADR</small><b>@_hltv.Adr.ToString("F0", CultureInfo.InvariantCulture)</b></div>
+            }
+            <div><small>K / D / A</small><b>@Kda</b></div>
+            @if (_combat?.Accuracy is { } acc)
+            {
+                <div><small>Celność</small><b>@Pct(acc)</b></div>
+            }
+            @if (_combat?.HeadshotHitShare is { } hs)
+            {
+                <div><small>Trafienia w głowę</small><b>@Pct(hs)</b></div>
+            }
+            @if (_combat?.MedianReactionTimeMs is { } rt)
+            {
+                <div><small>Mediana reakcji</small><b>@rt.ToString("F0", CultureInfo.InvariantCulture) ms</b></div>
+            }
+        </section>
+
+        <div class="report-grid">
+            @if (_radar is not null)
+            {
+                <section class="report-block">
+                    <h2>Profil 5 wymiarów</h2>
+                    @foreach (var axis in _radar.Axes)
+                    {
+                        <div class="report-bar">
+                            <span>@axis.Label</span>
+                            <i><em style="width:@Math.Clamp(axis.Value, 0, 100).ToString("F0", CultureInfo.InvariantCulture)%"></em></i>
+                            <b>@axis.Value.ToString("F0", CultureInfo.InvariantCulture)</b>
+                        </div>
+                    }
+                    <p class="muted">Tilt-meter: @_radar.TiltMeter.ToString("F0", CultureInfo.InvariantCulture) · Archetyp: @_radar.Archetype</p>
+                </section>
+            }
+
+            @if (_combat is not null)
+            {
+                <section class="report-block">
+                    <h2>Walka i celowanie</h2>
+                    <table class="data-table">
+                        <tbody>
+                            <tr><td>Strzały / trafienia</td><td class="num">@(_combat.Shots?.ToString() ?? "—") / @(_combat.Hits?.ToString() ?? "—")</td></tr>
+                            <tr><td>Starcia z pomiarem reakcji</td><td class="num">@(_combat.AcceptedEngagements?.ToString() ?? "—") z @(_combat.Engagements?.ToString() ?? "—")</td></tr>
+                            <tr><td>Counter-strafe</td><td class="num">@Opt(_combat.CounterStrafeLeetifyRatio ?? _combat.CounterStrafeRate, Pct)</td></tr>
+                            <tr><td>Crosshair placement (mediana)</td><td class="num">@Opt(_combat.CrosshairMedianDeg, v => v.ToString("F1", CultureInfo.InvariantCulture) + "°")</td></tr>
+                            <tr><td>Celownik w 5° od celu</td><td class="num">@Opt(_combat.CrosshairWithin5Share, Pct)</td></tr>
+                            <tr><td>Drżenie: stres / spokój</td><td class="num">@Opt(_combat.StressToCalmRatio, v => v.ToString("F2", CultureInfo.InvariantCulture))</td></tr>
+                        </tbody>
+                    </table>
+                </section>
+            }
+        </div>
+
+        @if (_rounds.Count > 0)
+        {
+            <section class="report-block">
+                <h2>Rundy</h2>
+                <div class="report-rounds">
+                    @foreach (var r in _rounds)
+                    {
+                        <span class="rr @(r.Result == "Wygrana" ? "win" : r.Result == "Przegrana" ? "loss" : "")" title="Runda @r.Round: @r.Result, @r.Kills/@r.Deaths">
+                            <b>@r.Round</b><small>@r.Kills/@r.Deaths</small>
+                        </span>
+                    }
+                </div>
+                <table class="data-table report-table">
+                    <thead><tr><th>Runda</th><th>Strona</th><th>Wynik</th><th class="num">K</th><th class="num">D</th><th class="num">A</th><th class="num">Obrażenia</th><th class="num">Strzały</th><th class="num">Czas</th></tr></thead>
+                    <tbody>
+                        @foreach (var r in _rounds)
+                        {
+                            <tr>
+                                <td>@r.Round</td><td>@(r.Side ?? "—")</td><td>@(r.Result ?? "—")</td>
+                                <td class="num">@r.Kills</td><td class="num">@r.Deaths</td><td class="num">@r.Assists</td>
+                                <td class="num">@r.Damage</td><td class="num">@r.Shots</td>
+                                <td class="num">@r.DurationSec.ToString("F0", CultureInfo.InvariantCulture) s</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </section>
+        }
+
+        @if (_score is { Teams.Count: > 0 })
+        {
+            <section class="report-block">
+                <h2>Tabela wyników</h2>
+                @foreach (var team in _score.Teams)
+                {
+                    <table class="data-table report-table">
+                        <thead><tr><th>@(team.IsLocal ? "Twoja drużyna" : "Przeciwnicy") (start @team.StartSide) · @team.Score</th><th class="num">K</th><th class="num">D</th><th class="num">A</th><th class="num">ADR</th><th class="num">HS%</th><th class="num">KAST</th><th class="num">Rating</th></tr></thead>
+                        <tbody>
+                            @foreach (var p in team.Rows)
+                            {
+                                <tr class="@(p.IsLocal ? "me" : "")">
+                                    <td>@p.Name</td><td class="num">@p.Kills</td><td class="num">@p.Deaths</td><td class="num">@p.Assists</td>
+                                    <td class="num">@p.Adr.ToString("F0", CultureInfo.InvariantCulture)</td>
+                                    <td class="num">@p.HeadshotPercent.ToString("F0", CultureInfo.InvariantCulture)</td>
+                                    <td class="num">@Opt(p.KastPercent, v => v.ToString("F0", CultureInfo.InvariantCulture) + "%")</td>
+                                    <td class="num">@Opt(p.Rating20, v => v.ToString("F2", CultureInfo.InvariantCulture))</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                }
+            </section>
+        }
+
+        <div class="report-grid">
+            @if (_recs.Count > 0)
+            {
+                <section class="report-block">
+                    <h2>Rekomendacje treningowe</h2>
+                    <ul class="report-recs">
+                        @foreach (var rec in _recs)
+                        {
+                            <li><b>@rec.Title</b> <span class="muted">(@rec.Area)</span><br />@rec.Detail</li>
+                        }
+                    </ul>
+                </section>
+            }
+
+            @if (_sync is not null)
+            {
+                <section class="report-block">
+                    <h2>Jakość synchronizacji</h2>
+                    <table class="data-table">
+                        <thead><tr><th>Miara</th><th class="num">Wartość</th><th class="num">Limit</th><th>Status</th></tr></thead>
+                        <tbody>
+                            @foreach (var g in _sync.Gates)
+                            {
+                                <tr>
+                                    <td>@g.Name</td>
+                                    <td class="num">@g.Actual.ToString("F2", CultureInfo.InvariantCulture) @g.Unit</td>
+                                    <td class="num">@g.Limit.ToString("0.##", CultureInfo.InvariantCulture) @g.Unit</td>
+                                    <td class="@(g.Passed ? "ok" : "fail")">@(g.Passed ? "OK" : "Błąd")</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </section>
+            }
+        </div>
+
+        <footer class="report-foot">
+            Wygenerowano @DateTimeOffset.Now.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture) · @AppBranding.Name · mecz @Id
+        </footer>
+    </article>
+}
+
+@code {
+    [Parameter] public string? Id { get; set; }
+
+    /// <summary><c>pdf</c> opens the print dialog, <c>png</c> downloads a snapshot once the page has rendered.</summary>
+    [SupplyParameterFromQuery(Name = "auto")]
+    public string? Auto { get; set; }
+
+    private FeatureSessionSummaryDto? _session;
+    private MapAssetDto? _map;
+    private string? _mode;
+    private ProfileRadarDto? _radar;
+    private CombatSummaryDto? _combat;
+    private HltvRatingViewDto? _hltv;
+    private SyncReportViewDto? _sync;
+    private IReadOnlyList<RoundSummaryDto> _rounds = Array.Empty<RoundSummaryDto>();
+    private ScoreboardDto? _score;
+    private IReadOnlyList<TrainingInsightViewDto> _recs = Array.Empty<TrainingInsightViewDto>();
+    private string? _msg;
+    private bool _autoDone;
+
+    protected override void OnParametersSet()
+    {
+        if (string.IsNullOrWhiteSpace(Id))
+        {
+            return;
+        }
+
+        _session = Features.GetSessions().FirstOrDefault(s => s.Id == Id);
+        if (_session is null)
+        {
+            return;
+        }
+
+        _map = Events.GetMap(Id);
+        _mode = Features.GetGameMode(Id) ?? _session.Mode;
+        _radar = Features.GetProfileRadar(Id);
+        _combat = Features.GetCombatSummary(Id);
+        _hltv = Features.GetHltvRating(Id);
+        _sync = Features.GetSyncReport(Id);
+        _rounds = Events.GetRounds(Id);
+        _score = Events.GetScoreboard(Id);
+        _recs = Features.GetTrainingRecommendations(Id);
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_autoDone || _session is null || string.IsNullOrWhiteSpace(Auto))
+        {
+            return;
+        }
+
+        _autoDone = true;
+        // Let fonts and the radar image settle before printing / rasterising.
+        await Task.Delay(400);
+        if (Auto == "pdf")
+        {
+            await PrintAsync();
+        }
+        else if (Auto == "png")
+        {
+            await PngAsync();
+        }
+    }
+
+    private async Task PrintAsync()
+    {
+        await CallAsync("AimDnaExport.print");
+    }
+
+    private async Task PngAsync()
+    {
+        _msg = "Tworzę PNG…";
+        StateHasChanged();
+        var stem = $"aimdna_{_session?.MapName ?? "mecz"}_{_session?.EndedUtc?.ToLocalTime():yyyy-MM-dd}_{Id}";
+        var ok = await CallAsync("AimDnaExport.png", "#match-report", stem + ".png");
+        _msg = ok ? "Pobrano PNG." : "Nie udało się utworzyć PNG.";
+        StateHasChanged();
+    }
+
+    private async Task<bool> CallAsync(string fn, params object?[] args)
+    {
+        for (var attempt = 0; attempt < 5; attempt++)
+        {
+            try
+            {
+                return await JS.InvokeAsync<bool>(fn, args);
+            }
+            catch (JSDisconnectedException)
+            {
+                return false;
+            }
+            catch (JSException) when (attempt < 4)
+            {
+                await Task.Delay(300);
+            }
+            catch (JSException)
+            {
+                return false;
+            }
+        }
+
+        return false;
+    }
+
+    private string ScoreText => _session is { ScoreLocal: { } a, ScoreEnemy: { } b }
+        ? $"{(_session.Result == "win" ? "Wygrana" : _session.Result == "loss" ? "Przegrana" : "Remis")} {a}:{b}"
+        : "";
+
+    private string SyncText => _session?.SyncStatus == SyncStatuses.NoLogs ? "tylko demo (bez logów)" : _session?.SyncPassed == true ? "OK" : "nie przeszła bramek";
+
+    private string Kda
+    {
+        get
+        {
+            if (_score?.Teams.SelectMany(t => t.Rows).FirstOrDefault(r => r.IsLocal) is { } me)
+            {
+                return $"{me.Kills} / {me.Deaths} / {me.Assists}";
+            }
+
+            return _rounds.Count == 0 ? "—" : $"{_rounds.Sum(r => r.Kills)} / {_rounds.Sum(r => r.Deaths)} / {_rounds.Sum(r => r.Assists)}";
+        }
+    }
+
+    // Shares arrive either as 0–1 or already as percent; normalise for display.
+    private static string Pct(double v) => (v <= 1.0001 ? v * 100 : v).ToString("F0", CultureInfo.InvariantCulture) + "%";
+
+    private static string Opt(double? v, Func<double, string> f) => v is { } d && double.IsFinite(d) ? f(d) : "—";
+}

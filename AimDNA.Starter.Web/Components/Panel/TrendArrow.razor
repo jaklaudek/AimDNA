@@ -1,0 +1,50 @@
+@using System.Globalization
+@* Strzałka trendu: bieżący mecz vs średnia z poprzednich meczów. Kolor mówi, czy zmiana jest na plus. *@
+@if (Trend is { } t)
+{
+    <span class="trend @Css(t)" title="@Title(t)" aria-label="@Title(t)">
+        <span class="trend-arrow" aria-hidden="true">@(t.IsFlat ? "→" : t.Delta > 0 ? "▲" : "▼")</span>
+        @if (!Compact)
+        {
+            <span class="trend-val">@Change(t)</span>
+        }
+    </span>
+}
+
+@code {
+    [Parameter] public MetricTrend? Trend { get; set; }
+
+    /// <summary>Format wartości w podpowiedzi (np. ms, %).</summary>
+    [Parameter] public Func<double, string>? Format { get; set; }
+
+    /// <summary>Jak pokazać zmianę: "pct" (punkty procentowe dla udziałów), "rel" (zmiana względna), "abs".</summary>
+    [Parameter] public string Mode { get; set; } = "rel";
+
+    [Parameter] public bool Compact { get; set; }
+
+    private static string Css(MetricTrend t) => t.IsFlat ? "trend-flat" : t.IsImprovement ? "trend-up" : "trend-down";
+
+    private string Change(MetricTrend t)
+    {
+        if (t.IsFlat)
+        {
+            return "bez zmian";
+        }
+
+        var sign = t.Delta > 0 ? "+" : "−";
+        return Mode switch
+        {
+            "pct" => sign + Math.Abs(t.Delta * 100).ToString("0.#", CultureInfo.InvariantCulture) + " pp",
+            "abs" => sign + (Format?.Invoke(Math.Abs(t.Delta)) ?? Math.Abs(t.Delta).ToString("0.##", CultureInfo.InvariantCulture)),
+            _ => t.Relative is { } r ? sign + Math.Abs(r * 100).ToString("0", CultureInfo.InvariantCulture) + " %" : sign + Math.Abs(t.Delta).ToString("0.##", CultureInfo.InvariantCulture)
+        };
+    }
+
+    private string Title(MetricTrend t)
+    {
+        string F(double v) => Format?.Invoke(v) ?? v.ToString("0.##", CultureInfo.InvariantCulture);
+        var verdict = t.IsFlat ? "bez wyraźnej zmiany" : t.IsImprovement ? "lepiej" : "gorzej";
+        var n = t.PreviousCount == 1 ? "poprzedniego meczu" : $"{t.PreviousCount} poprzednich meczów";
+        return $"Ten mecz: {F(t.Current)} · średnia z {n}: {F(t.PreviousAverage)} ({verdict})";
+    }
+}

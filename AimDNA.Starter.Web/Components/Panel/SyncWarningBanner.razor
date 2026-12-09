@@ -1,0 +1,188 @@
+@using System.Globalization
+@inject FeatureDashboardService Features
+
+@* Visible warning when SyncQualityEvaluator gates failed (or were barely passed) for the selected match.
+   Variant: "full" (default, report), "banner" (dashboard: only fail, details collapsed), "chip" (dashboard hero: only warn). *@
+@if (_level is not null && Variant == "chip")
+{
+    @if (_level == "warn")
+    {
+        <details class="hero-pop sync-chip" data-popover>
+            <summary class="chip chip-warn" title="@Title">Synchronizacja na granicy</summary>
+            <div class="hero-pop-panel">
+                <strong>@Title</strong>
+                <p class="muted">@Explanation</p>
+                @if (_problems.Count > 0)
+                {
+                    <ul class="sync-warn-list">
+                        @foreach (var p in _problems)
+                        {
+                            <li>@p</li>
+                        }
+                    </ul>
+                }
+                <p class="sync-warn-links"><a href="#sync">Szczegóły synchronizacji</a></p>
+            </div>
+        </details>
+    }
+}
+else if (_level is not null && Variant == "banner")
+{
+    @if (_level == "fail" && !_dismissed)
+    {
+        <section class="sync-warn sync-warn-fail sync-warn-slim" role="alert" aria-live="polite">
+            <div class="sync-warn-icon" aria-hidden="true">!</div>
+            <div class="sync-warn-body">
+                <details>
+                    <summary><strong>@Title</strong> <span class="sync-warn-more">Szczegóły</span></summary>
+                    <p>@Explanation</p>
+                    @if (_problems.Count > 0)
+                    {
+                        <ul class="sync-warn-list">
+                            @foreach (var p in _problems)
+                            {
+                                <li>@p</li>
+                            }
+                        </ul>
+                    }
+                    <p class="sync-warn-links">
+                        <a href="#sync">Szczegóły synchronizacji</a>
+                        <span aria-hidden="true">·</span>
+                        <span class="muted">Najczęstsze przyczyny: logger myszy uruchomiony za późno, przerwa w logu, inny komputer niż demo.</span>
+                    </p>
+                </details>
+            </div>
+            <button type="button" class="sync-warn-close" title="Ukryj do zmiany meczu" aria-label="Ukryj ostrzeżenie" @onclick="() => _dismissed = true">×</button>
+        </section>
+    }
+}
+else if (_level is not null && !_dismissed)
+{
+    <section class="sync-warn sync-warn-@_level" role="alert" aria-live="polite">
+        <div class="sync-warn-icon" aria-hidden="true">@(_level == "fail" ? "!" : "i")</div>
+        <div class="sync-warn-body">
+            <strong>@Title</strong>
+            <p>@Explanation</p>
+            @if (_problems.Count > 0)
+            {
+                <ul class="sync-warn-list">
+                    @foreach (var p in _problems)
+                    {
+                        <li>@p</li>
+                    }
+                </ul>
+            }
+            @if (!Compact)
+            {
+                <p class="sync-warn-links">
+                    <a href="#sync">Szczegóły synchronizacji</a>
+                    <span aria-hidden="true">·</span>
+                    <span class="muted">Najczęstsze przyczyny: logger myszy uruchomiony za późno, przerwa w logu, inny komputer niż demo.</span>
+                </p>
+            }
+        </div>
+        @if (!Compact)
+        {
+            <button type="button" class="sync-warn-close" title="Ukryj do zmiany meczu" aria-label="Ukryj ostrzeżenie" @onclick="() => _dismissed = true">×</button>
+        }
+    </section>
+}
+
+@code {
+    /// <summary>Share of a gate's limit above which a passed gate is still reported as borderline.</summary>
+    private const double BorderlineShare = 0.75;
+
+    [Parameter, EditorRequired] public string? SessionId { get; set; }
+
+    private FeatureSessionSummaryDto? Session;
+
+    /// <summary>Report / print variant: no close button, no links.</summary>
+    [Parameter] public bool Compact { get; set; }
+
+    /// <summary>"full" (default), "banner" (only the fail level, collapsible) or "chip" (only the warn level, as a hero chip).</summary>
+    [Parameter] public string Variant { get; set; } = "full";
+
+    private string? _level;
+    private bool _dismissed;
+    private string? _loadedFor;
+    private readonly List<string> _problems = new();
+
+    private string Title => _level == "fail"
+        ? "Słaba synchronizacja logu myszy z demem"
+        : "Synchronizacja na granicy progów jakości";
+
+    private string Explanation => _level == "fail"
+        ? "Bramki jakości synchronizacji nie przeszły. Miary oparte na myszy (czas reakcji, drżenie, kliknięcia, ślad myszy w odtwarzaniu rundy) mogą być przesunięte w czasie i zostały wyłączone z pomiaru reakcji. Statystyki z samego dema są poprawne."
+        : "Bramki przeszły, ale co najmniej jedna miara jest blisko limitu. Wyniki zależne od czasu kliknięć traktuj ostrożnie.";
+
+    protected override void OnParametersSet()
+    {
+        if (SessionId == _loadedFor)
+        {
+            return;
+        }
+
+        _loadedFor = SessionId;
+        Session = string.IsNullOrWhiteSpace(SessionId) ? null : Features.GetSessions().FirstOrDefault(s => s.Id == SessionId);
+        _dismissed = false;
+        _problems.Clear();
+        _level = null;
+        if (string.IsNullOrWhiteSpace(SessionId) || Session?.SyncStatus == SyncStatuses.NoLogs)
+        {
+            return;
+        }
+
+        var report = Features.GetSyncReport(SessionId);
+        if (report is null)
+        {
+            // No report but the import says sync failed (e.g. fusion threw): still warn.
+            if (Session is { SyncPassed: false } && Session.SyncStatus == SyncStatuses.SyncFailed)
+            {
+                _level = "fail";
+                _problems.Add("Brak raportu synchronizacji — dopasowanie logu do dema nie powiodło się.");
+            }
+
+            return;
+        }
+
+        foreach (var gate in report.Gates)
+        {
+            var value = gate.Actual.ToString("F1", CultureInfo.InvariantCulture);
+            var limit = gate.Limit.ToString("0.#", CultureInfo.InvariantCulture);
+            if (!gate.Passed)
+            {
+                _problems.Add($"{gate.Name}: {value} {gate.Unit} (limit {limit} {gate.Unit})");
+            }
+            else if (IsBorderline(gate))
+            {
+                _problems.Add($"{gate.Name}: {value} {gate.Unit} — blisko limitu {limit} {gate.Unit}");
+            }
+        }
+
+        if (!report.SyncPassed || Session is { SyncPassed: false, SyncStatus: SyncStatuses.SyncFailed })
+        {
+            _level = "fail";
+            if (_problems.Count == 0 && !string.IsNullOrWhiteSpace(report.FailureReason))
+            {
+                _problems.Add(report.FailureReason!);
+            }
+        }
+        else if (_problems.Count > 0)
+        {
+            _level = "warn";
+        }
+    }
+
+    private static bool IsBorderline(SyncGateRowDto gate)
+    {
+        if (gate.Limit <= 0)
+        {
+            return false;
+        }
+
+        // "≥" gate (matched pairs): borderline when under twice the minimum; "≤" gates: above 75 % of the limit.
+        return gate.Name.Contains('≥')
+            ? gate.Actual < gate.Limit * 2
+            : gate.Actual >= gate.Limit * BorderlineShare;
+    }
+}

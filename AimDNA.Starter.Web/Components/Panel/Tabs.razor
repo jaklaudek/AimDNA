@@ -1,0 +1,58 @@
+@* Wspólne zakładki stron (/cele i kolejne) i podzakładek w kartach (Sub="true"). Wygląd jak pasek
+   zakładek dashboardu (.dash-nav), ale bez panel-ux.js: stan trzyma strona (@bind-Active). Style: pages.css. *@
+<nav class="tabs @(Sub ? "tabs-sub" : "") @Class" role="tablist" aria-label="@Label">
+    <div class="tabs-row">
+        @foreach (var (id, label) in Items)
+        {
+            var active = id == Active;
+            <button type="button" role="tab" class="tab @(active ? "is-active" : "")" id="@($"tab-{id}")"
+                    aria-selected="@(active ? "true" : "false")" tabindex="@(active ? "0" : "-1")"
+                    @onclick="() => Select(id)" @onkeydown="e => OnKey(e, id)">@label</button>
+        }
+    </div>
+</nav>
+
+@code {
+    /// <summary>Zakładki: identyfikator (np. do ?zakladka=) i etykieta.</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<(string Id, string Label)> Items { get; set; } = Array.Empty<(string, string)>();
+
+    [Parameter] public string Active { get; set; } = "";
+
+    [Parameter] public EventCallback<string> ActiveChanged { get; set; }
+
+    /// <summary>Podzakładki wewnątrz karty: mniejsze, bez przyklejania do góry.</summary>
+    [Parameter] public bool Sub { get; set; }
+
+    [Parameter] public string Label { get; set; } = "Zakładki";
+
+    [Parameter] public string? Class { get; set; }
+
+    private async Task Select(string id)
+    {
+        if (id == Active)
+        {
+            return;
+        }
+
+        Active = id;
+        await ActiveChanged.InvokeAsync(id);
+    }
+
+    // Strzałki zmieniają zakładkę jak w tablist (WAI-ARIA).
+    private async Task OnKey(KeyboardEventArgs e, string id)
+    {
+        var i = Items.Select((t, n) => (t.Id, n)).FirstOrDefault(x => x.Id == id).n;
+        var next = e.Key switch
+        {
+            "ArrowRight" => (i + 1) % Items.Count,
+            "ArrowLeft" => (i - 1 + Items.Count) % Items.Count,
+            "Home" => 0,
+            "End" => Items.Count - 1,
+            _ => -1
+        };
+        if (next >= 0)
+        {
+            await Select(Items[next].Id);
+        }
+    }
+}

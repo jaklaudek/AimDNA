@@ -1,0 +1,86 @@
+@inject FeatureDashboardService Features
+
+@* Backlog 4: does the player get worse later in the match? Halves, overtime and rounds after a long round. *@
+@if (_view is not null)
+{
+    <section class="card fatigue-card" id="zmeczenie" aria-label="Zmęczenie w trakcie meczu">
+        <CardHead Title="Zmęczenie w trakcie meczu">
+            <InfoContent>
+                Reakcja, celność i counter-strafe w 1. i 2. połowie, w dogrywce i w rundzie po długiej rundzie. @_view.HalfNote.
+                <span class="fatigue-legend">
+                    <span class="fatigue-dot fatigue-worse"></span> istotnie gorzej
+                    <span class="fatigue-dot fatigue-tendency_worse"></span> gorzej, ale nieistotnie statystycznie
+                    <span class="fatigue-dot fatigue-better"></span> lepiej
+                    · porównanie z kolumną bazową (1. połowa, czas regulaminowy, po krótkiej rundzie)
+                    @if (_view.TrendNote is not null)
+                    {
+                        <span>· @_view.TrendNote</span>
+                    }
+                </span>
+            </InfoContent>
+            <ChildContent>
+                <span class="chip fatigue-chip fatigue-chip-@_view.Verdict">@_view.VerdictLabel</span>
+            </ChildContent>
+        </CardHead>
+
+        <div class="fatigue-table-wrap">
+            <table class="fatigue-table">
+                <thead>
+                    <tr>
+                        <th scope="col">Miara</th>
+                        @foreach (var c in _view.Columns)
+                        {
+                            <th scope="col">@c</th>
+                        }
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var row in _view.Rows)
+                    {
+                        <tr>
+                            <th scope="row">@row.Label</th>
+                            @foreach (var cell in row.Cells)
+                            {
+                                <td class="fatigue-cell fatigue-@(cell.Verdict ?? "base")" title="@cell.Title">
+                                    <strong>@cell.Text</strong>
+                                    <small>@cell.Sample</small>
+                                </td>
+                            }
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+
+        @if (_view.Insights.Count > 0)
+        {
+            <ul class="fatigue-insights">
+                @foreach (var i in _view.Insights)
+                {
+                    <li class="fatigue-insight-@(i.Severity ?? "info")">
+                        <strong>@i.Title</strong>
+                        <span>@i.Detail</span>
+                    </li>
+                }
+            </ul>
+        }
+    </section>
+}
+
+@code {
+    [Parameter, EditorRequired] public string? SessionId { get; set; }
+
+    private FatigueViewDto? _view;
+    private string? _loadedFor;
+
+    protected override void OnParametersSet()
+    {
+        if (SessionId == _loadedFor)
+        {
+            return;
+        }
+
+        _loadedFor = SessionId;
+        _view = string.IsNullOrWhiteSpace(SessionId) ? null : Features.GetFatigue(SessionId);
+    }
+}

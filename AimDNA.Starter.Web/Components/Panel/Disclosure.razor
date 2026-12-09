@@ -1,0 +1,37 @@
+@* Ostylowany akordeon (details/summary) z jednym wyglądem w całym panelu. Style: wwwroot/density.css. *@
+<details class="disclosure @Class" open="@Open" id="@Id">
+    <summary>
+        @if (SummaryContent is not null)
+        {
+            @SummaryContent
+        }
+        else
+        {
+            <span>@Title</span>
+        }
+        @if (!string.IsNullOrWhiteSpace(Meta))
+        {
+            <span class="disclosure-meta">@Meta</span>
+        }
+    </summary>
+    <div class="disclosure-body">@ChildContent</div>
+</details>
+
+@code {
+    [Parameter] public string Title { get; set; } = "";
+
+    /// <summary>Własna treść nagłówka zamiast <see cref="Title"/>.</summary>
+    [Parameter] public RenderFragment? SummaryContent { get; set; }
+
+    /// <summary>Krótka informacja po prawej stronie nagłówka (np. liczba elementów).</summary>
+    [Parameter] public string? Meta { get; set; }
+
+    /// <summary>Czy rozwinięty przy pierwszym renderze.</summary>
+    [Parameter] public bool Open { get; set; }
+
+    [Parameter] public string? Class { get; set; }
+
+    [Parameter] public string? Id { get; set; }
+
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+}

@@ -1,0 +1,66 @@
+@* Pasek historii rund jak na tablicy wyników CS2: ikona końca rundy w wierszu drużyny, która ją wygrała,
+   w kolorze jej strony (CT niebieski / T żółty), przerwa między połowami i odznaki 3K/4K/ACE. *@
+
+<div class="rh" role="tablist" aria-label="Historia rund">
+    <div class="rh-labels" aria-hidden="true">
+        <span>Ty</span>
+        <span>Rywale</span>
+    </div>
+    <div class="rh-track drag-scroll">
+        @for (var i = 0; i < Rounds.Count; i++)
+        {
+            var r = Rounds[i];
+            var round = r.Round;
+            var won = r.Result == "Wygrana";
+            var lost = r.Result == "Przegrana";
+            var (icon, reasonLabel) = CsVisuals.EndReason(r.EndReason);
+            var side = (r.WinnerSide ?? (won ? r.Side : lost ? Opposite(r.Side) : null))?.ToLowerInvariant();
+            var halfBreak = i > 0 && r.Side is not null && Rounds[i - 1].Side is not null && Rounds[i - 1].Side != r.Side;
+            var mk = CsVisuals.MultiKill(r.Kills);
+            if (halfBreak)
+            {
+                <span class="rh-half" aria-hidden="true" title="Zmiana stron"></span>
+            }
+            <button type="button" role="tab"
+                    class="rh-col @(Selected == round ? "is-active" : "") @(won ? "is-win" : lost ? "is-loss" : "")"
+                    aria-selected="@(Selected == round ? "true" : "false")"
+                    title="@Tip(r, reasonLabel, mk?.Label)"
+                    @onclick="() => OnSelect.InvokeAsync(round)">
+                <span class="rh-mk">
+                    @if (mk is not null)
+                    {
+                        <MultiKillBadge Kills="r.Kills" Compact="true" />
+                    }
+                </span>
+                <span class="rh-cell rh-cell-us">
+                    @if (won)
+                    {
+                        <i class="ci @icon rh-ico side-@side" aria-hidden="true"></i>
+                    }
+                </span>
+                <span class="rh-cell rh-cell-them">
+                    @if (lost)
+                    {
+                        <i class="ci @icon rh-ico side-@side" aria-hidden="true"></i>
+                    }
+                </span>
+                <span class="rh-n">@round</span>
+                <span class="rh-kd">@r.Kills/@r.Deaths</span>
+            </button>
+        }
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<RoundSummaryDto> Rounds { get; set; } = Array.Empty<RoundSummaryDto>();
+    [Parameter] public int Selected { get; set; }
+    [Parameter] public EventCallback<int> OnSelect { get; set; }
+
+    private static string? Opposite(string? side) => side switch { "CT" => "T", "T" => "CT", _ => null };
+
+    private static string Tip(RoundSummaryDto r, string reason, string? mk) =>
+        $"Runda {r.Round}: {(r.Result ?? "wynik nieznany")}" +
+        (r.WinnerSide is null ? "" : $" ({r.WinnerSide})") +
+        $" · {reason} · K/D {r.Kills}/{r.Deaths}" +
+        (mk is null ? "" : $" · {mk}");
+}

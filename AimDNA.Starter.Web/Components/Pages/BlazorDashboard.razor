@@ -1,0 +1,2040 @@
+@page "/blazor"
+@using System.Globalization
+@inject FeatureDashboardService Features
+@inject MatchEventsService Events
+@inject MatchMomentsService Moments
+@inject WeaponImageCache WeaponImages
+@inject SkinMetaCache SkinMeta
+@inject CsIconCatalog Icons
+@inject IJSRuntime JS
+@inject FeaturesCatalogService Catalog
+@inject MatchTrendService Trends
+@inject NavigationManager Nav
+
+@if (!string.IsNullOrEmpty(_map?.Panorama))
+{
+    <div class="pano" aria-hidden="true" data-map="@_map.Id" style="--pano:url('@_map.Panorama')"></div>
+}
+
+@if (_crosshair is not null)
+{
+    <style>:root { --xhair-cursor: @((MarkupString)CsVisuals.CrosshairCursor(_crosshair)); }</style>
+}
+
+<AppHeader Current="dashboard" />
+
+<section class="hero hero-bar" style="@HeroStyle()" data-favicon data-fav-icon="@(string.IsNullOrEmpty(_map?.Icon) ? "" : "/" + _map.Icon)" data-fav-sync="@(_importActive ? "1" : "")">
+    <div class="hero-text">
+        <h1>Cześć, <span class="player-name" title="@(_session?.LocalPlayerName ?? "—")">@(_session?.LocalPlayerName ?? "graczu")</span><CsRatingPlate Rank="_rank" /></h1>
+        @if (_session is not null)
+        {
+            <div class="chips">
+                <span class="chip chip-map">@(_map?.Name ?? _session.MapName ?? "—")</span>
+                @if (!string.IsNullOrWhiteSpace(EffectiveMode))
+                {
+                    <span class="chip @(GameModeLabels.IsWingman(EffectiveMode) ? "chip-mode chip-wingman" : "chip-mode")">
+                        @GameModeLabels.DisplayName(EffectiveMode)
+                    </span>
+                }
+                @if (_session.ScoreLocal is not null && _session.ScoreEnemy is not null)
+                {
+                    <span class="chip @(_session.Result == "win" ? "chip-ok" : _session.Result == "loss" ? "chip-fail" : "chip-muted")">
+                        @(_session.Result == "win" ? "Wygrana" : _session.Result == "loss" ? "Przegrana" : "Remis") @_session.ScoreLocal:@_session.ScoreEnemy
+                    </span>
+                }
+                @if (_session.EndedUtc is { } endedUtc)
+                {
+                    <span class="chip chip-muted">@endedUtc.ToLocalTime().ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)</span>
+                }
+                @* Status: synchronizacja, pomiar reakcji, rundy i share code w jednym chipie z popoverem. *@
+                <details class="hero-pop status-chip" data-popover>
+                    <summary class="chip @StatusChipClass()" title="Status meczu: synchronizacja, pomiar reakcji, rundy, share code">
+                        @StatusChipLabel()<span class="chip-caret" aria-hidden="true">▾</span>
+                    </summary>
+                    <dl class="hero-pop-panel status-list">
+                        <dt>Synchronizacja</dt>
+                        <dd>
+                            @if (_session.SyncStatus == "no_logs")
+                            {
+                                <span class="muted">Bez logów myszy - tylko dane z dema</span>
+                            }
+                            else
+                            {
+                                <span class="@(_session.SyncPassed ? "ok" : "fail")">@(_session.SyncPassed ? "OK" : "błąd")</span>
+                            }
+                        </dd>
+                        <dt>Pomiar reakcji</dt>
+                        <dd>@(_session.ExcludedFromRt ? "pominięty" : "uwzględniony")</dd>
+                        @if (_rounds.Count > 0)
+                        {
+                            <dt>Rundy</dt>
+                            <dd>@_rounds.Count</dd>
+                        }
+                        @if (!string.IsNullOrWhiteSpace(_shareCode))
+                        {
+                            <dt>Share code</dt>
+                            <dd class="chip-code" title="Share code meczu: wklej w CS2 (Obejrzyj → Twoje mecze) albo w narzędziach do analizy dem">
+                                <code>@_shareCode</code>
+                                <CopyButton Text="@_shareCode" Label="Kopiuj" Title="Kopiuj share code" />
+                            </dd>
+                        }
+                    </dl>
+                </details>
+                <SyncWarningBanner SessionId="@_selectedSessionId" Variant="chip" />
+                <ExportBar SessionId="@_selectedSessionId" />
+                @if (_restoredLast && _sessions.FirstOrDefault()?.Id is { } newestId && newestId != _selectedSessionId)
+                {
+                    <a class="chip chip-link" href="/blazor?match=@newestId" title="Otwarto ostatnio oglądany mecz. Kliknij, aby przejść do najnowszego.">Najnowszy mecz →</a>
+                }
+            </div>
+        }
+    </div>
+    <div class="hero-actions">
+        <TrophyCase Compact="true" />
+    </div>
+</section>
+
+@if (_session is not null)
+{
+    <SyncWarningBanner SessionId="@_selectedSessionId" Variant="banner" />
+    <nav class="dash-nav" aria-label="Sekcje dashboardu" hidden><div class="dash-nav-row"></div></nav>
+}
+
+@if (_sessions.Count == 0)
+{
+    <section class="card">
+        <EmptyState Icon="matches" Title="Tu pojawi się analiza Twojego pierwszego meczu"
+                    Text="Baza meczów jest pusta. Włącz import w tray (Import meczów) i zagraj mecz, albo wgraj plik .dem na stronie Mecze. Stare sesje z plików JSON są wczytywane tylko dopóki baza jest pusta (FeaturesDataDirectory).">
+            <a class="btn btn-primary btn-sm" href="/matches">Wgraj demo</a>
+            <a class="btn btn-ghost btn-sm" href="/setup">Kreator ustawień</a>
+        </EmptyState>
+    </section>
+}
+else if (_session is not null)
+{
+    <section class="kpi-grid" aria-label="Najważniejsze wskaźniki" id="przeglad" data-nav="Przegląd" data-tab="przeglad">
+        @if (_radar is not null)
+        {
+            <article class="card kpi">
+                <header class="kpi-head"><span>Profil ogółem<MetricInfo Key="overall" Trend="@Trend("overall")" Format="FmtF1D" /></span><span class="kpi-icon">@Icon("layers")</span></header>
+                <div class="kpi-value-row">
+                    <strong class="kpi-value @ScoreClass(_radar.Overall)" data-count="@_radar.Overall.ToString("F1", CultureInfo.InvariantCulture)" data-count-key="kpi-1">@_radar.Overall.ToString("F1", CultureInfo.InvariantCulture)</strong>
+                    <TrendArrow Trend="@Trend("overall")" Format="FmtF1D" Mode="abs" />
+                </div>
+                <footer class="kpi-foot">
+                    <span class="kpi-note">@_radar.Archetype</span>
+                    <div class="kpi-meter"><i class="@ScoreClass(_radar.Overall)" style="width:@Pct(_radar.Overall)%"></i></div>
+                </footer>
+            </article>
+        }
+        <article class="card kpi">
+            <header class="kpi-head"><span>Czas reakcji<MetricInfo Key="rt" Anchor="@CompAnchor("ReactionTime.MedianAcceptedMs")" Trend="@Trend("rt")" Format="FmtMsD" /></span><span class="kpi-icon">@Icon("bolt")</span></header>
+            <div class="kpi-value-row">
+                <strong class="kpi-value" data-count="@FmtMsBig(_combat?.MedianReactionTimeMs)" data-count-key="kpi-2">@FmtMsBig(_combat?.MedianReactionTimeMs)</strong>
+                <TrendArrow Trend="@Trend("rt")" Format="FmtMsD" Mode="abs" />
+            </div>
+            <footer class="kpi-foot">
+                <span class="kpi-note">@(_combat?.AcceptedEngagements?.ToString() ?? "—") z @(_combat?.Engagements?.ToString() ?? "—") starć zmierzonych</span>
+                @if (CompScore("ReactionTime.MedianAcceptedMs") is double rtScore)
+                {
+                    <div class="kpi-meter"><i class="@ScoreClass(rtScore)" style="width:@Pct(rtScore)%"></i></div>
+                }
+            </footer>
+        </article>
+        <article class="card kpi">
+            <header class="kpi-head"><span>Celność<MetricInfo Key="acc" Anchor="@CompAnchor("Combat.Overall.Accuracy")" Trend="@Trend("acc")" Format="FmtPctD" /></span><span class="kpi-icon">@Icon("target")</span></header>
+            <div class="kpi-value-row">
+                <strong class="kpi-value" data-count="@FmtPctBig(_combat?.Accuracy)" data-count-key="kpi-3">@FmtPctBig(_combat?.Accuracy)</strong>
+                <TrendArrow Trend="@Trend("acc")" Format="FmtPctD" Mode="pct" />
+            </div>
+            <footer class="kpi-foot">
+                <span class="kpi-note">@FmtPair(_combat?.Hits, _combat?.Shots) trafień / strzałów</span>
+                @if (CompScore("Combat.Overall.Accuracy") is double accScore)
+                {
+                    <div class="kpi-meter"><i class="@ScoreClass(accScore)" style="width:@Pct(accScore)%"></i></div>
+                }
+            </footer>
+        </article>
+        @if (_radar is not null)
+        {
+            @* Ramka reaguje na poziom tiltu: kolor i siła poświaty z --tilt (0–1); przy wysokim tilcie dwa pulsy, bez pętli. *@
+            <article class="card kpi kpi-tilt tilt-@TiltLevel(_radar.TiltMeter)" style="--tilt:@((Math.Clamp(_radar.TiltMeter, 0, 100) / 100).ToString("0.00", CultureInfo.InvariantCulture))">
+                <header class="kpi-head"><span>Tilt-meter<MetricInfo Key="tilt" Trend="@Trend("tilt")" Format="FmtF1D" /></span><span class="kpi-icon">@Icon("pulse")</span></header>
+                <div class="kpi-value-row">
+                    <strong class="kpi-value @TiltClass(_radar.TiltMeter)" data-count="@_radar.TiltMeter.ToString("F1", CultureInfo.InvariantCulture)" data-count-key="kpi-4">@_radar.TiltMeter.ToString("F1", CultureInfo.InvariantCulture)</strong>
+                    <TrendArrow Trend="@Trend("tilt")" Format="FmtF1D" Mode="abs" />
+                </div>
+                <footer class="kpi-foot">
+                    <span class="kpi-note">@TiltText(_radar.TiltMeter)</span>
+                    <div class="kpi-meter"><i class="@TiltClass(_radar.TiltMeter)" style="width:@Pct(_radar.TiltMeter)%"></i></div>
+                </footer>
+            </article>
+        }
+        @if (_hltv is not null)
+        {
+            <article class="card kpi">
+                <header class="kpi-head"><span>Rating 2.0<MetricInfo Key="rating" Trend="@Trend("rating")" Format="FmtF2D" /></span><span class="kpi-icon">@Icon("layers")</span></header>
+                <div class="kpi-value-row">
+                    <strong class="kpi-value" data-count="@_hltv.Rating20.ToString("F2", CultureInfo.InvariantCulture)" data-count-key="kpi-5">@_hltv.Rating20.ToString("F2", CultureInfo.InvariantCulture)</strong>
+                    <TrendArrow Trend="@Trend("rating")" Format="FmtF2D" Mode="abs" />
+                </div>
+                <footer class="kpi-foot">
+                    <span class="kpi-note">KAST @_hltv.KastPercent.ToString("F0", CultureInfo.InvariantCulture)% · Impact @_hltv.SituationalImpact.ToString("F2", CultureInfo.InvariantCulture)</span>
+                </footer>
+            </article>
+        }
+    </section>
+
+    @if (_recs.Count > 0)
+    {
+        <section class="card recs-card" id="training-recs" data-nav="Rekomendacje" data-tab="przeglad" aria-label="Rekomendacje treningowe">
+            <CardHead Title="Rekomendacje treningowe" Info="Reguły DSS na profilu, rolach z dema oraz psychomotoryce/combat — 3–7 konkretnych insightów.">
+                <span class="pill pill-muted">@_recs.Count wskazówek</span>
+            </CardHead>
+            <ul class="recs-list">
+                @foreach (var tip in _recs)
+                {
+                    <li class="rec-item sev-@tip.Severity">
+                        <div class="rec-meta">
+                            <span class="rec-area">@tip.Area</span>
+                        </div>
+                        <strong class="rec-title">@tip.Title</strong>
+                        <p class="rec-detail">@tip.Detail</p>
+                    </li>
+                }
+            </ul>
+        </section>
+    }
+
+    <div class="dash-pair" data-tab="przeglad">
+    @if (_best is not null)
+    {
+        <section class="card best-weapon-card" id="best-performer" data-nav="Broń" aria-label="Ulubiony ekwipunek / Best Performer" title="@_best.Definition">
+            <CardHead Title="Ulubiony ekwipunek · Best Performer" Info="@($"Agregacja z Combat: celność, HS%, TTK i udział killi per broń. {_best.ModelDisclaimer}")">
+                <span class="pill pill-lime">score @_best.Score.ToString("F2", CultureInfo.InvariantCulture)</span>
+            </CardHead>
+            <div class="best-weapon-body">
+                <div class="best-weapon-art">
+                    @if (!string.IsNullOrEmpty(_bestImageUrl))
+                    {
+                        <img src="@_bestImageUrl"
+                             alt="@(string.IsNullOrWhiteSpace(_best.SkinName) ? _best.WeaponLabel : _best.SkinName)"
+                             width="320" height="240" loading="lazy" />
+                    }
+                    else if (Icons.Weapon(_best.WeaponKey) is { } ico)
+                    {
+                        <i class="ci ci-w best-weapon-fallback @ico" aria-hidden="true"></i>
+                    }
+                </div>
+                <div class="best-weapon-stats">
+                    <h4 class="best-weapon-name">
+                        @if (Icons.Weapon(_best.WeaponKey) is { } nameIco)
+                        {
+                            <i class="ci ci-w @nameIco" aria-hidden="true"></i>
+                        }
+                        @(string.IsNullOrWhiteSpace(_best.SkinName) ? _best.WeaponLabel : _best.SkinName)
+                    </h4>
+                    <ul class="best-weapon-metrics">
+                        <li><span>Udział killi</span><strong data-count="@((_best.KillShare * 100).ToString("F0", CultureInfo.InvariantCulture))" data-count-key="bw-share">@((_best.KillShare * 100).ToString("F0", CultureInfo.InvariantCulture))%</strong><small>@_best.Kills / @_best.TotalGunKills</small></li>
+                        <li><span>Celność</span><strong>@FmtPct(_best.Accuracy)</strong><small>@FmtPair(_best.Hits, _best.Shots)</small></li>
+                        <li><span>HS % trafień</span><strong>@FmtPct(_best.HeadshotHitShare)</strong><small>@_best.HeadshotHits HS</small></li>
+                        <li><span>TTK (mediana)</span><strong>@FmtMs(_best.MedianTtkMs)</strong><small>onset → kill</small></li>
+                    </ul>
+                    @if (_best.RunnersUp.Count > 0)
+                    {
+                        <div class="best-weapon-runners" aria-label="Pozostałe bronie">
+                            @foreach (var r in _best.RunnersUp)
+                            {
+                                <div class="best-runner" title="@(string.IsNullOrWhiteSpace(r.SkinName) ? r.WeaponLabel : r.SkinName)">
+                                    @if (Icons.Weapon(r.WeaponKey) is { } rIco)
+                                    {
+                                        <span class="rarity-halo @RarityGlowClass(r.RaritySlug)">
+                                            @if (WeaponSvgUrl(rIco) is { } svg)
+                                            {
+                                                <img class="weapon-sil" src="@svg" alt="" width="88" height="32" />
+                                            }
+                                            else
+                                            {
+                                                <i class="ci ci-w @rIco" aria-hidden="true"></i>
+                                            }
+                                        </span>
+                                    }
+                                    <span class="best-runner-name">@(string.IsNullOrWhiteSpace(r.SkinName) ? r.WeaponLabel : r.SkinName)</span>
+                                    <span class="best-runner-kills">×@r.Kills</span>
+                                    <span class="best-runner-acc">@FmtPct(r.Accuracy)</span>
+                                </div>
+                            }
+                        </div>
+                    }
+                </div>
+            </div>
+        </section>
+    }
+
+    @if (_best is null && _skinLoading)
+    {
+        <section class="card best-weapon-card" aria-label="Wczytywanie ulubionej broni">
+            <CardHead Title="Ulubiony ekwipunek · Best Performer" Info="Wczytywanie danych broni i skinów…" />
+            <Skeleton Kind="media" Rows="4" Label="Wczytywanie ulubionej broni…" />
+        </section>
+    }
+
+    @if (_radar?.Archetypes is { Primary: not null } arch)
+    {
+        <section class="card arch-card" id="archetyp" data-nav="Archetyp" aria-label="Archetyp gracza">
+            <CardHead Title="Archetyp gracza" Info="Reguły progowe na wymiarach profilu i metrykach ról z dema. Najedź na kartę, aby zobaczyć, dlaczego.">
+                <span class="pill pill-muted">@(arch.RoundsAnalysed > 0 ? arch.RoundsAnalysed + " rund" : "bez danych rund")</span>
+            </CardHead>
+            <div class="arch-grid @(arch.Secondary is null ? "arch-grid-solo" : "")">
+                @ArchetypeTile(arch.Primary, "Główny", 0)
+                @if (arch.Secondary is not null)
+                {
+                    @ArchetypeTile(arch.Secondary, "Drugorzędny", 1)
+                }
+            </div>
+            @if (arch.Candidates is { Count: > 0 })
+            {
+                <a class="arch-more arch-more-line" href="#archetyp-dlaczego">@(arch.Secondary is null ? "Brak drugorzędnego profilu · " : "")Dlaczego ten archetyp? Wszystkie profile w zakładce Profil →</a>
+            }
+            <div class="tt-sources" hidden>
+                @ArchetypeTip(arch.Primary, "tt-arch-0")
+                @if (arch.Secondary is not null)
+                {
+                    @ArchetypeTip(arch.Secondary, "tt-arch-1")
+                }
+            </div>
+        </section>
+    }
+
+    </div>
+
+    @if (_radar is not null)
+    {
+        <section class="card profile-card" id="profil" data-nav="Profil" data-tab="profil">
+            <CardHead Title="Profil 5 wymiarów" Info="@_radar.Note" />
+            <div class="profile-merged">
+                <div class="radar-box">
+                    <svg viewBox="0 0 340 300" class="radar-svg" aria-label="Radar profilu pięciu wymiarów">
+                        @RadarSvg()
+                    </svg>
+                </div>
+                <ul class="dim-list" aria-label="Wyniki pięciu wymiarów">
+                    @for (var i = 0; i < _radar.Axes.Count; i++)
+                    {
+                        var axis = _radar.Axes[i];
+                        <li class="dim-row" data-dim="@i" data-tt="tt-dim-@i">
+                            <span class="dim-title">@axis.Label</span>
+                            <strong class="dim-score @ScoreClass(axis.Value)">@axis.Value.ToString("F1", CultureInfo.InvariantCulture)</strong>
+                            <div class="bar"><div class="fill @ScoreClass(axis.Value)" style="width:@Pct(axis.Value)%"></div></div>
+                            <span class="dim-meta">@ComponentSummary(axis)</span>
+                        </li>
+                    }
+                </ul>
+            </div>
+            <div class="tt-sources" hidden>
+                @for (var i = 0; i < _radar.Axes.Count; i++)
+                {
+                    @DimensionTip(_radar.Axes[i], i)
+                }
+            </div>
+        </section>
+    }
+
+    @if (_radar?.Archetypes is { Primary: not null } why && (why.Candidates is { Count: > 0 } || why.Notes is { Count: > 0 }))
+    {
+        <section class="card arch-card arch-reasons" id="archetyp-dlaczego" data-tab="profil" aria-label="Dlaczego ten archetyp">
+            <CardHead Title="Dlaczego ten archetyp?" Info="Zgodność z regułami każdego profilu; główny i drugorzędny są na Przeglądzie. Najedź na pasek, aby zobaczyć progi." />
+            @if (why.Candidates is { Count: > 0 })
+            {
+                <div class="arch-cands" role="list" aria-label="Wszystkie profile i ich zgodność z regułami">
+                    @foreach (var cand in why.Candidates)
+                    {
+                        <div class="arch-cand @(cand.Eligible ? "is-eligible" : "")" role="listitem" data-tt="tt-arch-c-@cand.Id">
+                            <span class="arch-cand-name">@cand.Name</span>
+                            <div class="bar"><div class="fill @(cand.Eligible ? "fill-lime" : "fill-muted")" style="width:@Pct(cand.Score * 100)%"></div></div>
+                            <span class="arch-cand-val">@((cand.Score * 100).ToString("F0", CultureInfo.InvariantCulture)) %</span>
+                        </div>
+                    }
+                </div>
+            }
+            <div class="tt-sources" hidden>
+                @if (why.Candidates is not null)
+                {
+                    @foreach (var cand in why.Candidates)
+                    {
+                        @ArchetypeTip(cand, "tt-arch-c-" + cand.Id)
+                    }
+                }
+            </div>
+            @if (why.Notes is { Count: > 0 })
+            {
+                <ul class="arch-notes muted">
+                    @foreach (var n in why.Notes)
+                    {
+                        <li>@n</li>
+                    }
+                </ul>
+            }
+        </section>
+    }
+
+    <div class="grid-main grid-map" id="mapa" data-nav="Mapa i celowanie" data-tab="celowanie">
+        @if (_heat is { Map: not null })
+        {
+            <section class="card map-card">
+                <CardHead Title="@($"Mapa {_heat.Map.Name}")" Info="Zabójstwa, strzały i trajektorie granatów (Flash / Smoke / HE / Molotov) na radarze">
+                    <div class="hm-round-wrap">
+                        @if (GameModeLabels.IsWingman(EffectiveMode))
+                        {
+                            <span class="chip chip-mode chip-wingman hm-mode-badge">@(HeatUsesWingmanCrop ? "Wingman" : "Wingman (pełna mapa)")</span>
+                        }
+                        <label class="sr-only" for="hmRound">Runda</label>
+                        <select id="hmRound" class="session-select session-select-sm hm-round">
+                            <option value="0">Wszystkie rundy</option>
+                            @foreach (var r in _heat.Rounds)
+                            {
+                                <option value="@r">Runda @r</option>
+                            }
+                        </select>
+                    </div>
+                </CardHead>
+                <div class="heatmap"
+                     data-points="@_heat.PointsJson"
+                     data-trajectories="@_heat.TrajectoriesJson"
+                     data-flashes="@_heat.FlashesJson"
+                     data-radar="@_heat.Map.Radar"
+                     data-radar-lower="@_heat.Map.RadarLower"
+                     data-lower-below="@(_heat.Map.LowerBelow?.ToString(CultureInfo.InvariantCulture))"
+                     data-pos-x="@_heat.Map.PosX.ToString(CultureInfo.InvariantCulture)"
+                     data-pos-y="@_heat.Map.PosY.ToString(CultureInfo.InvariantCulture)"
+                     data-scale="@_heat.Map.Scale.ToString(CultureInfo.InvariantCulture)"
+                     data-game-mode="@(EffectiveMode ?? "")"
+                     data-callouts="@CalloutsJson(_heat.Map)"
+                     data-wingman-crop="@(HeatUsesWingmanCrop && _heat.Map.WingmanCrop is { } c ? $"{c.X.ToString(CultureInfo.InvariantCulture)},{c.Y.ToString(CultureInfo.InvariantCulture)},{c.W.ToString(CultureInfo.InvariantCulture)},{c.H.ToString(CultureInfo.InvariantCulture)}" : "")">
+                    <div class="hm-controls">
+                        <button type="button" class="hm-layer on" data-layer="kill"><i class="sw sw-kill"></i>Zabójstwa</button>
+                        <button type="button" class="hm-layer on" data-layer="death"><i class="sw sw-death"></i>Śmierci</button>
+                        <button type="button" class="hm-layer on" data-layer="shot"><i class="sw sw-shot"></i>Strzały</button>
+                        <button type="button" class="hm-layer" data-layer="target"><i class="sw sw-target"></i>Trafieni przeciwnicy</button>
+                        @if (_heat.Map.Callouts is { Count: > 0 })
+                        {
+                            <button type="button" class="hm-layer" data-layer="callouts" title="Nazwy miejsc na radarze; nazwa pojawia się też po najechaniu na kropkę"><i class="sw sw-callout"></i>Callouty</button>
+                        }
+                        @if (!string.IsNullOrEmpty(_heat.Map.RadarLower))
+                        {
+                            <span class="hm-sep"></span>
+                            <button type="button" class="hm-level on" data-level="0">Górny poziom</button>
+                            <button type="button" class="hm-level" data-level="1">Dolny poziom</button>
+                        }
+                    </div>
+                    <div class="hm-controls hm-controls-nades">
+                        <button type="button" class="hm-layer on" data-layer="flash"><i class="sw sw-flash"></i>Flash</button>
+                        <button type="button" class="hm-layer on" data-layer="smoke"><i class="sw sw-smoke"></i>Smoke</button>
+                        <button type="button" class="hm-layer on" data-layer="he"><i class="sw sw-he"></i>HE</button>
+                        <button type="button" class="hm-layer on" data-layer="molotov"><i class="sw sw-molotov"></i>Molotov</button>
+                    </div>
+                    <p class="hm-count muted" aria-live="polite"></p>
+                    <div class="hm-stage @(HeatUsesWingmanCrop ? "hm-stage-wingman" : null)" data-tt-custom>
+                        <div class="hm-radar-clip">
+                            <img class="hm-radar" src="@_heat.Map.Radar" alt="Radar mapy @_heat.Map.Name" draggable="false" />
+                        </div>
+                        <canvas class="hm-canvas" width="1024" height="1024"></canvas>
+                    </div>
+                </div>
+                @if (_heat.FlashEfficiency is { } fe)
+                {
+                    <Disclosure Class="flash-eff flash-eff-disc">
+                        <SummaryContent>
+                            <span class="flash-eff-title">Flash bang efficiency</span>
+                            <div class="flash-eff-kpis">
+                                <span><b>@fe.FlashesWithEnemyBlind</b>/@fe.FlashesThrown z blindem wroga</span>
+                                <span><b>@fe.EnemyBlindSeconds.ToString("0.0", CultureInfo.InvariantCulture)</b> s blind wrogów</span>
+                                <span><b>@fe.EnemyBlindPerFlash.ToString("0.00", CultureInfo.InvariantCulture)</b> s / flash</span>
+                                @if (fe.TeammateBlindHits > 0)
+                                {
+                                    <span class="flash-eff-warn"><b>@fe.TeammateBlindHits</b> soj. (@fe.TeammateBlindSeconds.ToString("0.0", CultureInfo.InvariantCulture) s)</span>
+                                }
+</div>
+                        </SummaryContent>
+                        <ChildContent>
+                            <p class="muted flash-eff-note">Wybuchy flashy powiązane z czasem oślepienia wrogów (słupek = sekundy blindu, czerwony = bez wroga). Szczegóły w podpowiedzi słupka.</p>
+                        <div class="flash-eff-bars" aria-label="Blind wrogów per flash">
+                            @{
+                                var maxBlind = fe.Rows.Count == 0 ? 0.01 : Math.Max(0.01, fe.Rows.Max(r => r.EnemyBlind));
+                            }
+                            @foreach (var row in fe.Rows.Take(24))
+                            {
+                                var pct = Math.Min(100, row.EnemyBlind / maxBlind * 100);
+                                <div class="flash-eff-bar @(row.Hit ? "is-hit" : "is-miss")" title="@($"R{row.Round}: wrogowie {row.Enemies} ({row.EnemyBlind:0.0} s)" + (row.Mates > 0 ? $" · sojusznicy {row.Mates}" : ""))">
+                                    <div class="flash-eff-col">
+                                        <i style="height:@pct.ToString("0.##", CultureInfo.InvariantCulture)%"></i>
+                                    </div>
+                                    <span>@($"R{row.Round}")</span>
+                                </div>
+                            }
+                        </div>
+                        </ChildContent>
+                    </Disclosure>
+                }
+            </section>
+        }
+
+        @if (_heat is not { Map: not null })
+        {
+            <section class="card map-card">
+                <CardHead Title="Mapa" Info="Zabójstwa, strzały i granaty na radarze" />
+                <EmptyState Icon="map" Title="Brak radaru dla tej mapy"
+                            Text="@($"Panel nie ma jeszcze radaru dla „{_session.MapName ?? "nieznanej mapy"}” albo demo nie zawiera pozycji graczy. Radary leżą w wwwroot/maps (maps.json).")" />
+            </section>
+        }
+
+        <div class="stack">
+            @if (_combat is not null)
+            {
+                var aimMissing = AimMissing(_combat);
+                <section class="card aim-stats" id="statystyki-celowania">
+                    <CardHead Title="Statystyki celowania" Info="Counter-strafe (pierwszy strzał po bieganiu, trzy miary zatrzymania) i najważniejsze liczby walki z meczu. Metryki bez danych są ukryte." />
+                    <div class="aim-grid">
+                        @if (_combat.CounterStrafeLeetifyRatio is not null)
+                        {
+                            <div class="aim-row">
+                                <span class="aim-k">Dobre zatrzymanie<MetricInfo Key="csGood" Anchor="@CompAnchor("Combat.CounterStrafe.LeetifyStyle.GoodRatio")" Trend="@Trend("csGood")" Format="FmtPctD" /></span>
+                                <b>@FmtPct(_combat.CounterStrafeLeetifyRatio)<TrendArrow Trend="@Trend("csGood")" Format="FmtPctD" Compact="true" /></b>
+                                <div class="bar"><div class="fill fill-lime" style="width:@Pct(_combat.CounterStrafeLeetifyRatio * 100)%"></div></div>
+                                <small class="muted">@FmtPair(_combat.CounterStrafeLeetifyGood, _combat.CounterStrafeLeetifyEligible) strzałów · ≤ 0,6 × maks. prędkości</small>
+                            </div>
+                        }
+                        @if (_combat.CounterStrafeAccurateRatio is not null)
+                        {
+                            <div class="aim-row">
+                                <span class="aim-k">Celne zatrzymanie<MetricInfo Key="csAccurate" Anchor="@CompAnchor("Combat.CounterStrafe.LeetifyStyle.AccurateRatio")" Trend="@Trend("csAccurate")" Format="FmtPctD" /></span>
+                                <b>@FmtPct(_combat.CounterStrafeAccurateRatio)<TrendArrow Trend="@Trend("csAccurate")" Format="FmtPctD" Compact="true" /></b>
+                                <div class="bar"><div class="fill fill-orange" style="width:@Pct(_combat.CounterStrafeAccurateRatio * 100)%"></div></div>
+                                <small class="muted">≤ 0,34 × maks. prędkości (granica celności)</small>
+                            </div>
+                        }
+                        @if (_combat.CounterStrafeRate is not null)
+                        {
+                            <div class="aim-row">
+                                <span class="aim-k">Pełne zatrzymanie<MetricInfo Key="csStrict" Anchor="@CompAnchor("Combat.CounterStrafe.CounterStrafeRate")" Trend="@Trend("csStrict")" Format="FmtPctD" /></span>
+                                <b>@FmtPct(_combat.CounterStrafeRate)<TrendArrow Trend="@Trend("csStrict")" Format="FmtPctD" Compact="true" /></b>
+                                <div class="bar"><div class="fill fill-violet" style="width:@Pct(_combat.CounterStrafeRate * 100)%"></div></div>
+                                <small class="muted">@FmtPair(_combat.CounterStrafeStrictCount, _combat.CounterStrafeStrictEligible) strzałów · ≤ 5 u/s</small>
+                            </div>
+                        }
+                        @if (_combat.Shots is not null && _combat.Hits is not null)
+                        {
+                            <div class="aim-row"><span class="aim-k">Strzały / trafienia<MetricInfo Key="shots" /></span><b>@FmtPair(_combat.Shots, _combat.Hits)</b></div>
+                        }
+                        @if (_combat.HeadshotHitShare is not null)
+                        {
+                            <div class="aim-row"><span class="aim-k">Headshoty w trafieniach<MetricInfo Key="hs" Trend="@Trend("hs")" Format="FmtPctD" /></span><b>@FmtPct(_combat.HeadshotHitShare)<TrendArrow Trend="@Trend("hs")" Format="FmtPctD" Compact="true" /></b></div>
+                        }
+                        @if (_combat.ScopedMedianReactionTimeMs is not null && _combat.ScopedAcceptedEngagements > 0)
+                        {
+                            <div class="aim-row"><span class="aim-k">Reakcja w lunecie<MetricInfo Key="scopedRt" Trend="@Trend("scopedRt")" Format="FmtMsD" /></span><b>@FmtMs(_combat.ScopedMedianReactionTimeMs)<TrendArrow Trend="@Trend("scopedRt")" Format="FmtMsD" Compact="true" /></b><small class="muted">@_combat.ScopedAcceptedEngagements starć</small></div>
+                        }
+                        @if (_combat.ScopedJitterRmsDeg is not null && _combat.ScopedStillWindows > 0)
+                        {
+                            <div class="aim-row"><span class="aim-k">Drżenie w lunecie<MetricInfo Key="scopedJitter" Trend="@Trend("scopedJitter")" Format="FmtDegD" /></span><b>@FmtDeg(_combat.ScopedJitterRmsDeg)<TrendArrow Trend="@Trend("scopedJitter")" Format="FmtDegD" Compact="true" /></b><small class="muted">@_combat.ScopedStillWindows okien</small></div>
+                        }
+                        @if (_combat.CrosshairMedianDeg is not null)
+                        {
+                            <div class="aim-row"><span class="aim-k">Celownik vs głowa<MetricInfo Key="xhairDeg" Trend="@Trend("xhairDeg")" Format="FmtDegD" /></span><b>@FmtDeg(_combat.CrosshairMedianDeg)<TrendArrow Trend="@Trend("xhairDeg")" Format="FmtDegD" Compact="true" /></b><small class="muted">mediana przy pierwszym widoku wroga</small></div>
+                        }
+                        @if (_combat.CrosshairWithin5Share is not null)
+                        {
+                            <div class="aim-row"><span class="aim-k">Celownik w 5° od głowy<MetricInfo Key="xhair5" Trend="@Trend("xhair5")" Format="FmtPctD" /></span><b>@FmtPct(_combat.CrosshairWithin5Share)<TrendArrow Trend="@Trend("xhair5")" Format="FmtPctD" Compact="true" /></b></div>
+                        }
+                        @if (_combat.StressToCalmRatio is not null)
+                        {
+                            <div class="aim-row"><span class="aim-k">Drżenie: stres / spokój<MetricInfo Key="stress" Trend="@Trend("stress")" Format="FmtF2D" /></span><b>@(_combat.StressToCalmRatio.Value.ToString("F2", CultureInfo.InvariantCulture))×<TrendArrow Trend="@Trend("stress")" Format="FmtF2D" Compact="true" /></b></div>
+                        }
+                    </div>
+                    @if (aimMissing.Count > 0)
+                    {
+                        <p class="aim-missing muted">Brak danych: @string.Join(", ", aimMissing)</p>
+                    }
+                </section>
+            }
+
+            <section class="card crosshair-card">
+                <CardHead Title="Celownik" Info="Twoje ustawienia z CS2 — odczytane lokalnie, nie z dema">
+                    @if (_crosshair is not null)
+                    {
+                        <button type="button" class="btn btn-ghost btn-sm" id="copy-own-crosshair" @onclick="() => CopyCrosshair(_crosshair.CommandBlock)">Kopiuj</button>
+                    }
+                </CardHead>
+                @if (_crosshair is not null)
+                {
+                    <div class="crosshair-row">
+                        <svg viewBox="0 0 120 120" class="crosshair-preview" aria-label="Podgląd Twojego celownika">
+                            @CrosshairSvg(_crosshair)
+                        </svg>
+                        <div class="crosshair-meta">
+                            <span class="muted">Styl @_crosshair.Style @(_crosshair.TStyle ? "· T" : "")@(_crosshair.Dot ? " · kropka" : "")</span>
+                            <span class="muted">Rozmiar @_crosshair.Size · Grubość @_crosshair.Thickness · Odstęp @_crosshair.Gap</span>
+                        </div>
+                    </div>
+                }
+                else
+                {
+                    <EmptyState Icon="crosshair" Compact="true" Title="Brak Twojego celownika w tym meczu"
+                                Text="Celownik odczytujemy lokalnie z CS2 w trakcie nagrywania. Ten mecz powstał bez logu myszy albo przed dodaniem tej funkcji. Pojawi się przy kolejnym nagranym meczu." />
+                }
+                @if (_copyMsg is not null)
+                {
+                    <p class="muted crosshair-hint">@_copyMsg</p>
+                }
+
+                <CardHead Title="Celowniki pro graczy" Info="Przybliżone, publicznie cytowane ustawienia — mogą się różnić od aktualnych. Przeciągnij, żeby przewinąć." Level="4" Class="crosshair-pro-head" />
+                <div class="crosshair-pro-names drag-scroll">
+                    @foreach (var pro in ProCrosshairs.All)
+                    {
+                        <button type="button" class="pro-chip @(pro == _selectedPro ? "active" : "")" @onclick="() => _selectedPro = pro">@pro.Player</button>
+                    }
+                </div>
+                @if (_selectedPro is not null)
+                {
+                    <div class="crosshair-row">
+                        <svg viewBox="0 0 120 120" class="crosshair-preview" aria-label="@($"Celownik {_selectedPro.Player}")">
+                            @CrosshairSvg(_selectedPro.Crosshair)
+                        </svg>
+                        <div class="crosshair-meta">
+                            <span><strong>@_selectedPro.Player</strong> <span class="muted">· @_selectedPro.Team</span></span>
+                            <button type="button" class="btn btn-ghost btn-sm" @onclick="() => CopyCrosshair(_selectedPro.Crosshair.CommandBlock)">Kopiuj</button>
+                        </div>
+                    </div>
+                }
+            </section>
+        </div>
+    </div>
+
+    @if (_rounds.Count > 0)
+    {
+        var clutchHere = _moments?.Clutches.FirstOrDefault(c => c.Round == _selectedRound);
+        <section class="card rounds-card" id="os-czasu" data-nav="Rundy" data-tab="rundy">
+            <CardHead Title="Rundy" Info="Wybierz rundę na pasku poniżej — oś czasu, ekonomia i replay 2D pokazują tę samą rundę. Oś czasu liczy sekundy od końca freeze time.">
+                <details class="hero-pop rounds-help" data-popover>
+                    <summary class="help-btn" title="Legenda osi czasu i ekonomii" aria-label="Legenda">?</summary>
+                    <div class="hero-pop-panel rounds-help-panel">
+                        <h5>Pasek rund</h5>
+                        <div class="rounds-legend">
+                    <span><i class="ci ic-ui-elimination"></i>Eliminacja</span>
+                    <span><i class="ci ic-ui-bomb_c4"></i>Bomba</span>
+                    <span><i class="ci ic-ui-defuser"></i>Rozbrojenie</span>
+                    <span><i class="ci ic-ui-clock"></i>Czas</span>
+                    <span><i class="dot rh-dot-ct"></i>CT</span>
+                    <span><i class="dot rh-dot-t"></i>T</span>
+                </div>
+                        <h5>Oś czasu</h5>
+                <div class="tl-legend tl-legend-pop">
+                    @foreach (var (kind, label, icon) in Legend)
+                    {
+                        <span class="lg ev-@kind">
+                            @if (icon is null) { <i class="ev-dot-lg"></i> } else { <i class="ci @icon"></i> }
+                            @label
+                        </span>
+                    }
+                    <span class="lg muted">Klik zabójstwo / śmierć → podświetlenie na radarze</span>
+                </div>
+                        @if (_teamEco is { Rounds.Count: > 0 })
+                        {
+                            <h5>Ekonomia</h5>
+                            <p class="muted">Wysokość słupka = średnia wartość ekwipunku na gracza (freeze). Kolor = typ buy. Lewy = CT, prawy = T. Pod numerem rundy: loss bonus strony, która weszła w rundę po serii przegranych; „—” = brak. Szczegóły rundy w podpowiedzi słupka.</p>
+                            <div class="eco-legend">
+                            <span class="eco-lg eco-side-ct">CT</span>
+                            <span class="eco-lg eco-side-t">T</span>
+                            <span class="eco-lg buy-full_buy">Full (≥@_teamEco.FullBuyMin)</span>
+                            <span class="eco-lg buy-force">Force</span>
+                            <span class="eco-lg buy-semi_eco">Semi-Eco</span>
+                            <span class="eco-lg buy-eco">Eco (&lt;@_teamEco.EcoMax)</span>
+                            <span class="eco-lg buy-pistol">Pistol</span>
+                        </div>
+                        }
+                    </div>
+                </details>
+            </CardHead>
+
+            <RoundHistoryBar Rounds="_rounds" Selected="_selectedRound" OnSelect="SelectRound" />
+
+            <Tabs Items="RoundViewItems" Active="@_roundsView" ActiveChanged="SetRoundsView" Sub="true" Label="Widok rundy" Class="rounds-tabs" />
+
+            <div class="rounds-view" @key="_roundsView">
+            @if (_roundsView == "timeline")
+            {
+            @if (_timeline is not null)
+            {
+                var s = _timeline.Summary;
+                var dur = Math.Max(1d, s.DurationSec);
+                <div class="round-sum">
+                    <span class="rs-item"><small>Runda</small><b>@s.Round @if (s.Side is not null){<text>· </text><span class="side-flip side-@s.Side.ToLowerInvariant()" @key="@($"side-{s.Side}")">@s.Side</span>}</b></span>
+                    <span class="rs-item"><small>Wynik</small><b class="@ResultClass(s.Result)">@(s.Result ?? "—")</b></span>
+                    <span class="rs-item"><small>Czas</small><b>@FmtSec(s.DurationSec)</b></span>
+                    <span class="rs-item"><small>K / D / A</small><b>@s.Kills / @s.Deaths / @s.Assists</b></span>
+                    <span class="rs-item"><small>Obrażenia</small><b>@s.Damage</b></span>
+                    <span class="rs-item"><small>Strzały</small><b>@s.Shots</b></span>
+                    <MultiKillBanner @key="s.Round" Kills="s.Kills" Round="s.Round" Side="@s.Side" />
+                    @if (clutchHere is not null)
+                    {
+                        <span class="chip clutch-chip @(clutchHere.Won ? "chip-ok" : "chip-fail")">Clutch 1v@(clutchHere.Enemies) · @(clutchHere.Won ? "wygrany" : "przegrany")@(clutchHere.Kills > 0 ? $" · {clutchHere.Kills} K" : "")</span>
+                    }
+                    @if (_moments?.PeakStress is { } ps)
+                    {
+                        <button type="button" class="chip stress-chip @(ps.Round == _selectedRound ? "is-current" : null)" @onclick="() => SelectRound(ps.Round)"
+                                title="Peak Stress Moment: sekunda meczu, w której drżenie ręki (RMS ruchu myszy w oknie 0,5 s) najmocniej przekroczyło Twoją normę z tego meczu. @StressContext(ps)">
+                            Peak Stress ×@ps.Ratio.ToString("0.0", CultureInfo.InvariantCulture) · R@(ps.Round) · @FmtSec(ps.T)
+                        </button>
+                    }
+                </div>
+
+                @* data-clutch-t: od tej sekundy kliknięcie zdarzenia (albo znacznika 1vX) zapala pulsującą winietę wokół osi. *@
+                <div class="tl" role="img" aria-label="Zdarzenia rundy w czasie" data-tl-round="@s.Round"
+                     data-clutch-t="@(clutchHere?.StartT.ToString(CultureInfo.InvariantCulture))" data-clutch-dur="@dur.ToString(CultureInfo.InvariantCulture)">
+                    <div class="tl-plot" style="height:@TimelineHeight()px">
+                        @foreach (var sec in _timeline.RulerSeconds)
+                        {
+                            <span class="tl-tick" style="left:@PctOf(sec, dur)%"><i>@sec s</i></span>
+                        }
+                        <div class="tl-axis"></div>
+                        @if (_moments?.RoundStress.FirstOrDefault(x => x.Round == s.Round) is { } peak)
+                        {
+                            <span class="tl-stress" style="left:@PctOf(peak.T, dur)%" title="Skok drżenia ręki: ×@peak.Ratio.ToString("0.0", CultureInfo.InvariantCulture) normy · @StressContext(peak)"><i>STRES ×@peak.Ratio.ToString("0.0", CultureInfo.InvariantCulture)</i></span>
+                        }
+                        @if (clutchHere is not null)
+                        {
+                            <button type="button" class="tl-clutch" style="left:@PctOf(clutchHere.StartT, dur)%" data-clutch-moment
+                                    title="Od tej chwili byłeś sam na @clutchHere.Enemies — kliknij, żeby podświetlić moment clutcha"><i>1v@(clutchHere.Enemies)</i></button>
+                        }
+                        @foreach (var c in _timeline.Clusters)
+                        {
+                            var hl = HighlightItem(c);
+                            if (hl is not null)
+                            {
+                                <div class="ev ev-@c.Kind ev-clickable"
+                                     style="left:@PctOf(c.T, dur)%;--h:@LaneHeight(c.Lane)px"
+                                     data-tt
+                                     data-hl-round="@s.Round"
+                                     data-hl-kx="@hl.KillerX" data-hl-ky="@hl.KillerY" data-hl-kz="@(hl.KillerZ ?? 0)"
+                                     data-hl-vx="@hl.VictimX" data-hl-vy="@hl.VictimY" data-hl-vz="@(hl.VictimZ ?? 0)">
+                                    <i class="ev-line"></i>
+                                    <span class="ev-ico"><i class="ci @(c.Icon ?? "ic-ui-crosshair")"></i>@if (c.Items.Count > 1){<b>@c.Items.Count</b>}</span>
+                                    <div class="tt-src">@ClusterTip(c)</div>
+                                </div>
+                            }
+                            else
+                            {
+                                <div class="ev ev-@c.Kind" style="left:@PctOf(c.T, dur)%;--h:@LaneHeight(c.Lane)px" data-tt>
+                                    <i class="ev-line"></i>
+                                    @if (c.Kind == "shot")
+                                    {
+                                        <i class="ev-dot"></i>
+                                    }
+                                    else
+                                    {
+                                        <span class="ev-ico"><i class="ci @(c.Icon ?? "ic-ui-crosshair")"></i>@if (c.Items.Count > 1){<b>@c.Items.Count</b>}</span>
+                                    }
+                                    <div class="tt-src">@ClusterTip(c)</div>
+                                </div>
+                            }
+                        }
+                    </div>
+                </div>
+            }
+
+            }
+            else if (_roundsView == "eco")
+            {
+            @if (_teamEco is { Rounds.Count: > 0 })
+            {
+                var ecoMax = _teamEco.EcoMax;
+                var semiMax = _teamEco.SemiEcoMax;
+                var fullMin = _teamEco.FullBuyMin;
+                <div class="eco-track" aria-label="Ekonomia drużyn per runda">
+                    <div class="eco-chart-wrap">
+                        <div class="eco-scale" aria-hidden="true">
+                            <span style="bottom:@EcoBarPct(fullMin, false)%">$@fullMin</span>
+                            <span style="bottom:@EcoBarPct(semiMax, false)%">$@semiMax</span>
+                            <span style="bottom:@EcoBarPct(ecoMax, false)%">$@ecoMax</span>
+                        </div>
+                        <div class="eco-chart">
+                            <div class="eco-gridlines" aria-hidden="true">
+                                <i style="bottom:@EcoBarPct(fullMin, false)%"></i>
+                                <i style="bottom:@EcoBarPct(semiMax, false)%"></i>
+                                <i style="bottom:@EcoBarPct(ecoMax, false)%"></i>
+                            </div>
+                            @foreach (var er in _teamEco.Rounds)
+                            {
+                                var active = er.Round == _selectedRound ? "is-active" : "";
+                                var lbSide = er.CtLossBonus > er.TLossBonus ? "ct"
+                                    : er.TLossBonus > er.CtLossBonus ? "t"
+                                    : er.CtLossBonus > 0 ? "ct" : "";
+                                var lbAmt = Math.Max(er.CtLossBonus, er.TLossBonus);
+                                var lbText = lbAmt > 0
+                                    ? (lbSide == "ct" ? $"CT ${lbAmt}" : $"T ${lbAmt}")
+                                    : "—";
+                                <button type="button" class="eco-col @active" title="@EcoTitle(er)"
+                                        @onclick="() => SelectRound(er.Round)">
+                                    <div class="eco-bars">
+                                        <span class="eco-bar eco-ct buy-@er.CtBuyType"
+                                              style="height:@EcoBarPct(er.CtMeanEquipment, er.IsPistol)%"
+                                              title="CT · @TeamEconomy.Label(er.CtBuyType) · ekwipunek @er.CtMeanEquipment.ToString("F0", CultureInfo.InvariantCulture)$"></span>
+                                        <span class="eco-bar eco-t buy-@er.TBuyType"
+                                              style="height:@EcoBarPct(er.TMeanEquipment, er.IsPistol)%"
+                                              title="T · @TeamEconomy.Label(er.TBuyType) · ekwipunek @er.TMeanEquipment.ToString("F0", CultureInfo.InvariantCulture)$"></span>
+                                    </div>
+                                    <span class="eco-n">@er.Round</span>
+                                    <span class="eco-lb @(string.IsNullOrEmpty(lbSide) ? "is-empty" : "is-" + lbSide)">@lbText</span>
+                                </button>
+                            }
+                        </div>
+                    </div>
+                </div>
+            }
+            }
+            else if (_roundsView == "replay")
+            {
+                <RoundReplay SessionId="@_selectedSessionId" Round="@_selectedRound" Embedded="true" OnRoundChange="SelectRound" />
+            }
+            </div>
+        </section>
+    }
+
+    @if (_rounds.Count == 0)
+    {
+        <section class="card" id="os-czasu" data-nav="Rundy" data-tab="rundy">
+            <CardHead Title="Oś czasu rundy i odtwarzanie" />
+            <EmptyState Icon="rounds" Title="Brak zdarzeń rund w tym meczu"
+                        Text="Demo nie ma zapisanych rund (np. mecz rozgrywkowy przerwany na rozgrzewce albo wgrany tylko log). Oś czasu, ekonomia i odtwarzanie 2D pojawią się dla meczu z pełnym demem." />
+        </section>
+    }
+
+    <div data-tab="mecz">
+        <FatigueCard SessionId="@_selectedSessionId" />
+    </div>
+
+    <div class="grid-main grid-bottom" data-tab="mecz">
+        @if (_score is { Teams.Count: > 0 })
+        {
+            <section class="card scoreboard" id="scoreboard" data-nav="Scoreboard">
+                <CardHead Title="Scoreboard" Info="Drużyny według strony startowej. Po połowie meczu strony się zamieniają, więc kolumna „Teraz” pokazuje stronę z końca meczu.">
+                    <span class="pill pill-lime">@string.Join(" : ", _score.Teams.Select(t => t.Score)) · @_score.Rounds rund</span>
+                    <button type="button" class="btn btn-ghost btn-sm sb-more-btn" aria-pressed="@(_sbMore ? "true" : "false")" @onclick="() => _sbMore = !_sbMore"
+                            title="Teraz, Impact, HS % i Entry %">@(_sbMore ? "Mniej kolumn" : "Więcej kolumn")</button>
+                </CardHead>
+                @foreach (var team in _score.Teams)
+                {
+                    var opponent = _score.Teams.FirstOrDefault(t => t != team);
+                    var state = opponent is null ? "" : team.Score > opponent.Score ? "win" : team.Score < opponent.Score ? "loss" : "";
+                    <div class="sb-team @(team.IsLocal ? "is-local" : "")">
+                        <div class="sb-head">
+                            <i class="ci sb-logo @SideClass(team.StartSide) @(team.StartSide == "T" ? "ic-ui-t_logo_1c" : "ic-ui-ct_logo_1c")"></i>
+                            <div class="sb-title">
+                                <strong>Drużyna startowa: <span class="team-tag @SideClass(team.StartSide)">@team.StartSide</span></strong>
+                                @if (team.IsLocal) { <small>twoja drużyna</small> }
+                            </div>
+                            <div class="sb-halves">
+                                @for (var h = 0; h < team.Halves.Count; h++)
+                                {
+                                    var half = team.Halves[h];
+                                    <span class="sb-half" title="Rundy @half.FromRound–@half.ToRound">
+                                        <small>@HalfName(h)</small>
+                                        <span class="team-tag @SideClass(half.Side)">@half.Side</span>
+                                        <b>@half.Won : @half.Lost</b>
+                                    </span>
+                                }
+                            </div>
+                            <strong class="sb-score @state">@team.Score</strong>
+                        </div>
+                        <div class="table-scroll">
+                            <table class="data-table sb-table">
+                                <thead>
+                                    <tr>
+                                        <th class="sortable @SortCls("name")" aria-sort="@AriaSort("name")" @onclick='() => SortBy("name")'>Gracz</th>
+                                        @if (_sbMore)
+                                        {
+                                            <th>Teraz</th>
+                                        }
+                                        <th class="num sortable @SortCls("k")" aria-sort="@AriaSort("k")" @onclick='() => SortBy("k")' title="Zabójstwa"><i class="ci ic-ui-kill"></i><span class="sr-only">K</span></th>
+                                        <th class="num sortable @SortCls("d")" aria-sort="@AriaSort("d")" @onclick='() => SortBy("d")' title="Śmierci"><i class="ci ic-ui-map_death"></i><span class="sr-only">D</span></th>
+                                        <th class="num sortable @SortCls("a")" aria-sort="@AriaSort("a")" @onclick='() => SortBy("a")' title="Asysty"><i class="ci ic-ui-stat_assists"></i><span class="sr-only">A</span></th>
+                                        <th class="num sortable @SortCls("adr")" aria-sort="@AriaSort("adr")" @onclick='() => SortBy("adr")'>ADR</th>
+                                        <th class="num sortable @SortCls("kast")" aria-sort="@AriaSort("kast")" @onclick='() => SortBy("kast")' title="KAST — udział rund z zabójstwem, asystą, przeżyciem lub pomszczoną śmiercią (trade ≤ 5 s)">KAST %</th>
+                                        @if (_sbMore)
+                                        {
+                                            <th class="num sortable @SortCls("impact")" aria-sort="@AriaSort("impact")" @onclick='() => SortBy("impact")' title="Impact sytuacyjny z openingów (entry) i clutchy 1vX. Rating 2.0 używa Impact Floppy: 2.13·KPR + 0.42·APR − 0.41">Impact</th>
+                                        }
+                                        <th class="num sortable @SortCls("r20")" aria-sort="@AriaSort("r20")" @onclick='() => SortBy("r20")' title="Rating 2.0 (Floppy/hltv-rating, MIT): 0.0073·KAST% + 0.3591·KPR − 0.5329·DPR + 0.2372·Impact + 0.0032·ADR + 0.1587. To nie jest Rating 3.0.">R 2.0</th>
+                                        @if (_sbMore)
+                                        {
+                                            <th class="num sortable @SortCls("hs")" aria-sort="@AriaSort("hs")" @onclick='() => SortBy("hs")' title="Headshoty"><i class="ci ic-dn-icon_headshot"></i> %</th>
+                                            <th class="num sortable @SortCls("entry")" aria-sort="@AriaSort("entry")" @onclick='() => SortBy("entry")'>Entry %</th>
+                                        }
+                                        <th>Najlepsza broń</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach (var row in SortRows(team.Rows))
+                                    {
+                                        <tr class="@(row.IsLocal ? "row-local" : "")">
+                                            <td class="sb-name">@row.Name@if (row.IsLocal){<span class="you">Ty</span>}</td>
+                                            @if (_sbMore)
+                                            {
+                                                <td><span class="team-tag @SideClass(row.CurrentSide)">@row.CurrentSide</span></td>
+                                            }
+                                            <td class="num">@row.Kills</td>
+                                            <td class="num">@row.Deaths</td>
+                                            <td class="num">@row.Assists</td>
+                                            <td class="num">@row.Adr.ToString("F1", CultureInfo.InvariantCulture)</td>
+                                            <td class="num" title="KAST: rundy z K/A/S/T">@(row.KastPercent?.ToString("F0", CultureInfo.InvariantCulture) ?? "—")</td>
+                                            @if (_sbMore)
+                                            {
+                                                <td class="num" title="@ImpactTip(row)">@(row.Impact?.ToString("F2", CultureInfo.InvariantCulture) ?? "—")</td>
+                                            }
+                                            <td class="num" title="Rating 2.0">@(row.Rating20?.ToString("F2", CultureInfo.InvariantCulture) ?? "—")</td>
+                                            @if (_sbMore)
+                                            {
+                                                <td class="num">@row.HeadshotPercent.ToString("F1", CultureInfo.InvariantCulture)</td>
+                                                <td class="num">@row.EntryPercent.ToString("F1", CultureInfo.InvariantCulture)</td>
+                                            }
+                                            <td class="sb-weapon">
+                                                @if (row.WeaponLabel is not null)
+                                                {
+                                                    <span class="sb-weapon-cell" title="@WeaponCellTitle(row)">
+                                                        @if (row.WeaponIcon is not null)
+                                                        {
+                                                            <span class="rarity-halo @RarityGlowClass(row.WeaponRarity)">
+                                                                @if (WeaponSvgUrl(row.WeaponIcon) is { } svg)
+                                                                {
+                                                                    <img class="weapon-sil" src="@svg" alt="" width="88" height="32" />
+                                                                }
+                                                                else
+                                                                {
+                                                                    <i class="ci ci-w @row.WeaponIcon" aria-hidden="true"></i>
+                                                                }
+                                                            </span>
+                                                        }
+                                                        <span>@row.WeaponLabel</span>
+                                                        <small>×@row.WeaponKills</small>
+                                                    </span>
+                                                }
+                                                else
+                                                {
+                                                    <span class="muted">—</span>
+                                                }
+                                            </td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                }
+            </section>
+        }
+        else if (_scoreboard.Count > 0)
+        {
+            <section class="card scoreboard" id="scoreboard" data-nav="Scoreboard">
+                <CardHead Title="Scoreboard" Info="Statystyki graczy w meczu" />
+                <div class="table-scroll">
+                    <table class="data-table">
+                        <thead>
+                            <tr><th>Gracz</th><th class="num">K</th><th class="num">D</th><th class="num">ADR</th><th class="num" title="KAST — K/A/S/T">KAST %</th><th class="num">HS%</th><th class="num">Entry%</th></tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var row in _scoreboard)
+                            {
+                                <tr>
+                                    <td>@row.PlayerName</td>
+                                    <td class="num">@row.Kills</td>
+                                    <td class="num">@row.Deaths</td>
+                                    <td class="num">@row.Adr.ToString("F1", CultureInfo.InvariantCulture)</td>
+                                    <td class="num">—</td>
+                                    <td class="num">@row.HeadshotPercent.ToString("F1", CultureInfo.InvariantCulture)</td>
+                                    <td class="num">@row.EntryIndexPercent.ToString("F1", CultureInfo.InvariantCulture)</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+        }
+        else if (_skinLoading)
+        {
+            <section class="card scoreboard" id="scoreboard" data-nav="Scoreboard">
+                <CardHead Title="Scoreboard" Info="Wczytywanie statystyk graczy…" />
+                <Skeleton Kind="table" Rows="6" Label="Wczytywanie scoreboardu…" />
+            </section>
+        }
+        else
+        {
+            <section class="card scoreboard" id="scoreboard" data-nav="Scoreboard">
+                <CardHead Title="Scoreboard" />
+                <EmptyState Icon="list" Compact="true" Title="Brak scoreboardu dla tego meczu"
+                            Text="Demo nie zawiera statystyk graczy (np. przerwany import albo stare dane). Ponowny import meczu z dema je uzupełni." />
+            </section>
+        }
+
+        @if (_sync is not null)
+        {
+            <section class="card" id="sync" data-nav="Synchronizacja">
+                <CardHead Title="Jakość synchronizacji" Info="Zgodność czasu demo z logiem myszy">
+                    <span class="pill @(_sync.SyncPassed ? "pill-ok" : "pill-fail")">@(_sync.SyncPassed ? "OK" : "Błąd") · @_sync.Gates.Count(g => g.Passed)/@_sync.Gates.Count bramek</span>
+                </CardHead>
+                <Disclosure Title="Szczegóły bramek" Meta="@($"{_sync.Gates.Count} miary")" Open="@(!_sync.SyncPassed)" Class="sync-disc">
+                <table class="data-table sync-table">
+                    <thead>
+                        <tr><th>Miara</th><th class="num">Wartość</th><th class="num">Limit</th><th>Status</th></tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var gate in _sync.Gates)
+                        {
+                            <tr>
+                                <td>@gate.Name</td>
+                                <td class="num">@gate.Actual.ToString("F2", CultureInfo.InvariantCulture) @gate.Unit</td>
+                                <td class="num">@FormatLimit(gate) @gate.Unit</td>
+                                <td><span class="status-dot @(gate.Passed ? "ok" : "fail")">@(gate.Passed ? "OK" : "Błąd")</span></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+                </Disclosure>
+                @if (!string.IsNullOrWhiteSpace(_sync.FailureReason))
+                {
+                    <p class="fail meta-line">@_sync.FailureReason</p>
+                }
+            </section>
+        }
+    </div>
+}
+
+@code {
+    private string? _mode;
+
+    // ---- Rundy: podzakładki (oś czasu / ekonomia / replay) przy jednym wyborze rundy z RoundHistoryBar.
+    private static readonly (string Key, string Label)[] RoundViews =
+        { ("timeline", "Oś czasu"), ("eco", "Ekonomia"), ("replay", "Replay 2D") };
+    private string _roundsView = "timeline";
+
+    private IReadOnlyList<(string Id, string Label)> RoundViewItems =>
+        RoundViews.Where(v => v.Key != "eco" || _teamEco is { Rounds.Count: > 0 }).Select(v => (v.Key, v.Label)).ToList();
+
+    private async Task SetRoundsView(string key)
+    {
+        _roundsView = key;
+        try
+        {
+            await JS.InvokeVoidAsync("AimDnaPrefs.set", "roundsView", key);
+        }
+        catch (JSDisconnectedException)
+        {
+        }
+        catch (JSException)
+        {
+        }
+    }
+
+    /// <summary>Wysokość osi czasu według najwyższego toru zdarzeń zamiast stałej --d-tl-height.</summary>
+    private int TimelineHeight()
+    {
+        var maxLane = _timeline is { Clusters.Count: > 0 } ? _timeline.Clusters.Max(c => c.Lane) : 0;
+        return Math.Max(110, LaneHeight(maxLane) + 48);
+    }
+
+    private static string EcoTitle(TeamRoundEconomyDto er) =>
+        $"Runda {er.Round}\n" +
+        $"CT · {TeamEconomy.Label(er.CtBuyType)} · ekwipunek ~{er.CtMeanEquipment:F0}$ · kasa po buy ~{er.CtMeanMoney}$ · loss bonus {(er.CtLossBonus > 0 ? $"${er.CtLossBonus} (seria {er.CtLossStreak})" : "brak")}\n" +
+        $"T · {TeamEconomy.Label(er.TBuyType)} · ekwipunek ~{er.TMeanEquipment:F0}$ · kasa po buy ~{er.TMeanMoney}$ · loss bonus {(er.TLossBonus > 0 ? $"${er.TLossBonus} (seria {er.TLossStreak})" : "brak")}";
+
+    // ---- Celowanie: metryki bez danych nie są renderowane, w stopce jedna linia „Brak danych: …”.
+    private static List<string> AimMissing(CombatSummaryDto c)
+    {
+        var missing = new List<string>();
+        if (c.CounterStrafeLeetifyRatio is null && c.CounterStrafeAccurateRatio is null && c.CounterStrafeRate is null)
+        {
+            missing.Add("counter-strafe");
+        }
+        var noScopedRt = c.ScopedMedianReactionTimeMs is null || !(c.ScopedAcceptedEngagements > 0);
+        var noScopedJitter = c.ScopedJitterRmsDeg is null || !(c.ScopedStillWindows > 0);
+        if (noScopedRt && noScopedJitter)
+        {
+            missing.Add("luneta (reakcja i drżenie)");
+        }
+        else if (noScopedRt)
+        {
+            missing.Add("reakcja w lunecie");
+        }
+        else if (noScopedJitter)
+        {
+            missing.Add("drżenie w lunecie");
+        }
+        if (c.CrosshairMedianDeg is null && c.CrosshairWithin5Share is null)
+        {
+            missing.Add("pozycja celownika");
+        }
+        if (c.StressToCalmRatio is null)
+        {
+            missing.Add("drżenie stres / spokój");
+        }
+        return missing;
+    }
+
+    // ---- Scoreboard: 8 kolumn domyślnie, reszta pod „Więcej kolumn”; sortowanie po R 2.0 i klik w nagłówek.
+    private bool _sbMore;
+    private string _sbSort = "r20";
+    private bool _sbDesc = true;
+
+    private void SortBy(string key)
+    {
+        if (_sbSort == key)
+        {
+            _sbDesc = !_sbDesc;
+        }
+        else
+        {
+            _sbSort = key;
+            _sbDesc = key != "name";
+        }
+    }
+
+    private string? SortCls(string key) => _sbSort == key ? (_sbDesc ? "sort-desc" : "sort-asc") : null;
+
+    private string AriaSort(string key) => _sbSort != key ? "none" : _sbDesc ? "descending" : "ascending";
+
+    private IEnumerable<ScoreRowDto> SortRows(IEnumerable<ScoreRowDto> rows)
+    {
+        if (_sbSort == "name")
+        {
+            return _sbDesc ? rows.OrderByDescending(r => r.Name, StringComparer.CurrentCultureIgnoreCase)
+                           : rows.OrderBy(r => r.Name, StringComparer.CurrentCultureIgnoreCase);
+        }
+        Func<ScoreRowDto, double> key = _sbSort switch
+        {
+            "k" => r => r.Kills,
+            "d" => r => r.Deaths,
+            "a" => r => r.Assists,
+            "adr" => r => r.Adr,
+            "kast" => r => r.KastPercent ?? double.MinValue,
+            "impact" => r => r.Impact ?? double.MinValue,
+            "hs" => r => r.HeadshotPercent,
+            "entry" => r => r.EntryPercent,
+            _ => r => r.Rating20 ?? double.MinValue
+        };
+        return _sbDesc ? rows.OrderByDescending(key) : rows.OrderBy(key);
+    }
+    private string? EffectiveMode => _mode;
+    private bool HeatUsesWingmanCrop =>
+        GameModeLabels.IsWingman(EffectiveMode) && _heat?.Map?.WingmanCrop is { IsValid: true };
+
+    private static readonly (string Kind, string Label, string? Icon)[] Legend =
+    {
+        ("kill", "Zabójstwo", "ic-ui-kill"), ("kill", "Headshot", "ic-dn-icon_headshot"),
+        ("death", "Śmierć", "ic-ui-map_death"), ("assist", "Asysta", "ic-ui-stat_assists"),
+        ("dmg_out", "Zadane obrażenia", "ic-ui-crosshair"), ("dmg_in", "Otrzymane obrażenia", "ic-ui-health"),
+        ("shot", "Strzał", null),
+        ("flash", "Rzucony flash", "ic-w-flashbang"), ("nade", "Rzucony granat", "ic-w-hegrenade"),
+        ("blind_out", "Oślepiony przeciwnik", "ic-w-flashbang_assist"), ("blind", "Oślepienie", "ic-dn-blind_kill"),
+        ("bomb", "Podłożenie bomby", "ic-ui-bomb_c4"), ("bomb", "Rozbrojenie", "ic-ui-map_defuse")
+    };
+
+    private IReadOnlyList<FeatureSessionSummaryDto> _sessions = Array.Empty<FeatureSessionSummaryDto>();
+    private string? _selectedSessionId;
+    private FeatureSessionSummaryDto? _session;
+    private SyncReportViewDto? _sync;
+    private ProfileRadarDto? _radar;
+    private CombatSummaryDto? _combat;
+    private MapAssetDto? _map;
+    private MatchMomentsDto? _moments;
+    private bool _importActive;
+    private HeatmapDto? _heat;
+    private IReadOnlyList<RoundSummaryDto> _rounds = Array.Empty<RoundSummaryDto>();
+    private int _selectedRound;
+    private RoundTimelineDto? _timeline;
+    private TeamEconomyTrackDto? _teamEco;
+    private IReadOnlyList<ParsedPlayerProfileJson> _scoreboard = Array.Empty<ParsedPlayerProfileJson>();
+    private ScoreboardDto? _score;
+    private HltvRatingViewDto? _hltv;
+    private IReadOnlyList<TrainingInsightViewDto> _recs = Array.Empty<TrainingInsightViewDto>();
+    private BestPerformerViewDto? _best;
+    private string? _bestImageUrl;
+    private CrosshairViewDto? _crosshair;
+    private PlayerRankDto? _rank;
+
+    private string? _copyMsg;
+    private ProCrosshairPresetDto? _selectedPro = ProCrosshairs.All.FirstOrDefault();
+
+    // ---- Drobiazgi panelu: trendy, share code, szkielety, zapamiętywanie ----
+    private IReadOnlyDictionary<string, MetricTrend> _trends = new Dictionary<string, MetricTrend>();
+    private string? _shareCode;
+    private bool _skinLoading;
+    private bool _restoredLast;
+    private string? _savedMatch;
+    private int _trendsVersion;
+
+    private static readonly Func<double, string> FmtF1D = v => v.ToString("F1", CultureInfo.InvariantCulture);
+    private static readonly Func<double, string> FmtF2D = v => v.ToString("F2", CultureInfo.InvariantCulture);
+    private static readonly Func<double, string> FmtMsD = v => FmtMs(v);
+    private static readonly Func<double, string> FmtPctD = v => FmtPct(v);
+    private static readonly Func<double, string> FmtDegD = v => FmtDeg(v);
+
+    private MetricTrend? Trend(string key) => _trends.GetValueOrDefault(key);
+
+    private MetricAnchor? CompAnchor(string metric) =>
+        _radar?.Axes.SelectMany(a => a.Components ?? Array.Empty<ProfileComponentDto>())
+            .FirstOrDefault(c => c.Metric == metric) is { Poor: { } poor, Excellent: { } excellent } c
+            ? new MetricAnchor(poor, excellent, c.Unit)
+            : null;
+
+    /// <summary>Trendy liczą się w tle (kilka poprzednich meczów do wczytania), strzałki pojawiają się po chwili.</summary>
+    private async Task LoadTrendsAsync(string sessionId)
+    {
+        var version = ++_trendsVersion;
+        IReadOnlyDictionary<string, MetricTrend> trends;
+        try
+        {
+            trends = await Task.Run(() => Trends.GetTrends(sessionId));
+        }
+        catch
+        {
+            return;
+        }
+
+        if (version != _trendsVersion || sessionId != _selectedSessionId)
+        {
+            return;
+        }
+
+        _trends = trends;
+        await InvokeAsync(StateHasChanged);
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        try
+        {
+            if (firstRender)
+            {
+                // Wracamy do ostatnio otwartej zakładki (albo tej z hasha #rundy); zakładka nie przewija strony.
+                const bool restoreSection = true;
+                // Bez ?match= w adresie wracamy do ostatnio oglądanego meczu (i jego rundy), nie do najnowszego.
+                if (string.IsNullOrWhiteSpace(MatchQuery))
+                {
+                    var last = await JS.InvokeAsync<string?>("AimDnaPrefs.get", "lastMatch");
+                    if (!string.IsNullOrWhiteSpace(last) && last != _selectedSessionId && _sessions.Any(s => s.Id == last))
+                    {
+                        _selectedSessionId = last;
+                        LoadSession();
+                        _restoredLast = true;
+                    }
+                }
+
+                await RestoreRoundAsync();
+                if (await JS.InvokeAsync<string?>("AimDnaPrefs.get", "roundsView") is { } savedView
+                    && RoundViews.Any(v => v.Key == savedView))
+                {
+                    _roundsView = savedView;
+                }
+                StateHasChanged();
+                await JS.InvokeVoidAsync("AimDnaPanel.initNav", restoreSection);
+            }
+
+            if (_selectedSessionId is not null && _savedMatch != _selectedSessionId)
+            {
+                _savedMatch = _selectedSessionId;
+                await JS.InvokeVoidAsync("AimDnaPrefs.set", "lastMatch", _selectedSessionId);
+            }
+        }
+        catch (JSDisconnectedException)
+        {
+        }
+        catch (JSException)
+        {
+            // panel-ux.js jeszcze się nie wczytał (skrypt defer) — zapamiętywanie jest tylko wygodą.
+        }
+    }
+
+    private async Task RestoreRoundAsync()
+    {
+        if (_selectedSessionId is null || _rounds.Count == 0)
+        {
+            return;
+        }
+
+        var saved = await JS.InvokeAsync<string?>("AimDnaPrefs.get", "round." + _selectedSessionId);
+        if (int.TryParse(saved, NumberStyles.Integer, CultureInfo.InvariantCulture, out var round)
+            && round != _selectedRound && _rounds.Any(r => r.Round == round))
+        {
+            _selectedRound = round;
+            _timeline = Events.GetRoundTimeline(_selectedSessionId, round);
+        }
+    }
+
+    private async Task RememberRoundAsync(int round)
+    {
+        try
+        {
+            if (_selectedSessionId is not null)
+            {
+                await JS.InvokeVoidAsync("AimDnaPrefs.set", "round." + _selectedSessionId, round.ToString(CultureInfo.InvariantCulture));
+            }
+        }
+        catch (JSDisconnectedException)
+        {
+        }
+        catch (JSException)
+        {
+        }
+    }
+
+    [SupplyParameterFromQuery(Name = "match")]
+    public string? MatchQuery { get; set; }
+
+    private string? _appliedQuery;
+
+    protected override void OnInitialized()
+    {
+        _sessions = Features.GetSessions();
+        _selectedSessionId = _sessions.FirstOrDefault()?.Id;
+        LoadSession();
+    }
+
+    protected override void OnParametersSet()
+    {
+        if (MatchQuery == _appliedQuery)
+        {
+            return;
+        }
+
+        _appliedQuery = MatchQuery;
+        _sessions = Features.GetSessions();
+        var wanted = !string.IsNullOrWhiteSpace(MatchQuery) && _sessions.Any(s => s.Id == MatchQuery)
+            ? MatchQuery
+            : _sessions.FirstOrDefault()?.Id;
+        if (wanted != _selectedSessionId)
+        {
+            _selectedSessionId = wanted;
+            LoadSession();
+            _ = PlayMvpOnMatchSelectedAsync();
+        }
+    }
+
+    /// <summary>Plays the selected music kit's MVP sting once (resumes the main-menu loop after) —
+    /// only when a match is actively picked (e.g. from /matches), not on the dashboard's first load.</summary>
+    private async Task PlayMvpOnMatchSelectedAsync()
+    {
+        // Hymn MVP tylko przy otwarciu wygranego meczu (8 s z wyciszeniem — patrz audio.js).
+        if (_session?.Result != "win")
+        {
+            return;
+        }
+
+        try
+        {
+            await JS.InvokeVoidAsync("AimDnaAudio.playMvpOnce");
+        }
+        catch (JSDisconnectedException)
+        {
+        }
+    }
+
+    private async Task SelectRound(int round)
+    {
+        _selectedRound = round;
+        _timeline = _selectedSessionId is null ? null : Events.GetRoundTimeline(_selectedSessionId, round);
+        await RememberRoundAsync(round);
+        await PlayClickSafeAsync();
+        if (_moments?.Clutches.Any(c => c.Round == round) == true)
+        {
+            try
+            {
+                // Subtelny akcent przy wyborze rundy clutch (opcjonalne SFX, ~15% głośności).
+                await JS.InvokeVoidAsync("AimDnaAudio.playUi", "clutch", 0.15);
+            }
+            catch (JSDisconnectedException)
+            {
+            }
+            catch (JSException)
+            {
+            }
+        }
+    }
+
+    private async Task PlayClickSafeAsync()
+    {
+        try
+        {
+            await JS.InvokeVoidAsync("AimDnaAudio.playClick");
+        }
+        catch (JSDisconnectedException)
+        {
+            // Circuit tearing down; nothing to play for.
+        }
+    }
+
+    private async Task CopyCrosshair(string commandBlock)
+    {
+        try
+        {
+            var ok = await JS.InvokeAsync<bool>("AimDnaClipboard.copy", commandBlock);
+            _copyMsg = ok ? "Skopiowano — wklej w konsoli CS2." : "Nie udało się skopiować (uprawnienia przeglądarki).";
+        }
+        catch (JSDisconnectedException)
+        {
+            _copyMsg = null;
+        }
+    }
+
+    private void LoadSession()
+    {
+        if (string.IsNullOrWhiteSpace(_selectedSessionId))
+        {
+            return;
+        }
+
+        _session = _sessions.FirstOrDefault(x => x.Id == _selectedSessionId);
+        _mode = Features.GetGameMode(_selectedSessionId);
+        _sync = Features.GetSyncReport(_selectedSessionId);
+        _radar = Features.GetProfileRadar(_selectedSessionId);
+        _combat = Features.GetCombatSummary(_selectedSessionId);
+        _scoreboard = Features.GetScoreboard(_selectedSessionId);
+        _shareCode = Catalog.DbRows().FirstOrDefault(r => r.Id.ToString(CultureInfo.InvariantCulture) == _selectedSessionId)?.ShareCode;
+        _trends = new Dictionary<string, MetricTrend>();
+        _ = LoadTrendsAsync(_selectedSessionId);
+        // Skin meta before scoreboard/Best Performer so rarity glow + skin preview resolve on first paint.
+        _score = null;
+        _best = null;
+        _skinLoading = true;
+        _ = LoadSkinDependentAsync();
+        _hltv = Features.GetHltvRating(_selectedSessionId);
+        _recs = Features.GetTrainingRecommendations(_selectedSessionId);
+        _crosshair = Features.GetCrosshair(_selectedSessionId);
+        _rank = Events.GetLocalRank(_selectedSessionId);
+        _copyMsg = null;
+        _map = Events.GetMap(_selectedSessionId);
+        _heat = Events.GetHeatmap(_selectedSessionId);
+        _rounds = Events.GetRounds(_selectedSessionId);
+        _moments = Moments.Get(_selectedSessionId);
+        _importActive = Catalog.QueueJobs().Any(j => !JobStates.IsTerminal(j.State));
+        _teamEco = Events.GetTeamEconomy(_selectedSessionId);
+        _selectedRound = _rounds.FirstOrDefault(r => r.Kills + r.Deaths + r.Assists > 0)?.Round
+                         ?? _rounds.FirstOrDefault()?.Round ?? 0;
+        _timeline = _selectedRound > 0 ? Events.GetRoundTimeline(_selectedSessionId, _selectedRound) : null;
+    }
+
+    private async Task LoadSkinDependentAsync()
+    {
+        try
+        {
+            await SkinMeta.EnsureLoadedAsync();
+        }
+        catch
+        {
+            // Glow/skin stay off when the index cannot be loaded.
+        }
+
+        if (!string.IsNullOrWhiteSpace(_selectedSessionId))
+        {
+            _score = Events.GetScoreboard(_selectedSessionId);
+            _best = Features.GetBestPerformer(_selectedSessionId);
+            _bestImageUrl = null;
+            await WarmBestWeaponImageAsync();
+        }
+
+        _skinLoading = false;
+        await InvokeAsync(StateHasChanged);
+    }
+
+    private static TimelineItemDto? HighlightItem(TimelineClusterDto cluster) =>
+        cluster.Items.FirstOrDefault(i =>
+            (i.Kind is "kill" or "death")
+            && i.KillerX.HasValue && i.KillerY.HasValue
+            && i.VictimX.HasValue && i.VictimY.HasValue);
+
+    /// <summary>Bar / scale position: 0…FullBuyMin maps to 0…100% of the plot (pistol/empty still show a stub).</summary>
+    private int EcoBarPct(double meanEquipment, bool pistol)
+    {
+        var cap = Math.Max(1, _teamEco?.FullBuyMin ?? TeamEconomy.FullBuyMinEquipment);
+        if (pistol && meanEquipment < 1)
+        {
+            return 18;
+        }
+
+        return (int)Math.Clamp(Math.Round(meanEquipment / cap * 100), meanEquipment < 1 ? 4 : 8, 100);
+    }
+
+    private async Task WarmBestWeaponImageAsync()
+    {
+        try
+        {
+            if (_best is null)
+            {
+                return;
+            }
+
+            await SkinMeta.EnsureLoadedAsync();
+            // Prefer match skin (paint kit) image; otherwise base weapon PNG. Scoreboard keeps white SVG + glow.
+            if (!string.IsNullOrWhiteSpace(_best.SkinImageUrl))
+            {
+                _bestImageUrl = _best.SkinImageUrl;
+            }
+            else
+            {
+                _bestImageUrl = await WeaponImages.EnsureAsync(_best.WeaponKey);
+            }
+
+            await InvokeAsync(StateHasChanged);
+        }
+        catch
+        {
+            // Cache is best-effort; SVG fallback stays in the card.
+        }
+    }
+
+    private string StatusChipClass() =>
+        _session is null || _session.SyncStatus == "no_logs" ? "chip-muted"
+        : _session.SyncPassed ? "chip-ok" : "chip-fail";
+
+    private string StatusChipLabel()
+    {
+        if (_session is null)
+        {
+            return "Status";
+        }
+
+        var sync = _session.SyncStatus == "no_logs" ? "Bez logów myszy" : _session.SyncPassed ? "Sync OK" : "Sync: błąd";
+        var parts = new List<string> { sync };
+        if (_session.ExcludedFromRt)
+        {
+            parts.Add("bez reakcji");
+        }
+
+        if (_rounds.Count > 0)
+        {
+            parts.Add($"{_rounds.Count} rund");
+        }
+
+        return string.Join(" · ", parts);
+    }
+
+    private string HeroStyle() =>
+        string.IsNullOrEmpty(_map?.Icon) ? "" : $"--hero-map:url('{_map.Icon}')";
+
+    private double? CompScore(string metric) =>
+        _radar?.Axes.SelectMany(a => a.Components ?? Array.Empty<ProfileComponentDto>())
+            .FirstOrDefault(c => c.Metric == metric && !c.Missing)?.Score;
+
+    private static int LaneHeight(int lane) => lane switch
+    {
+        0 => 34,
+        1 => 62,
+        2 => 90,
+        3 => 118,
+        4 => 150,
+        _ => 182
+    };
+
+    private static string PctOf(double value, double total) =>
+        Math.Clamp(value / total * 100, 0, 100).ToString("F2", CultureInfo.InvariantCulture);
+
+    private static string FmtSec(double s) => s.ToString("F1", CultureInfo.InvariantCulture) + " s";
+
+    private static string ResultClass(string? result) => result switch
+    {
+        "Wygrana" => "win",
+        "Przegrana" => "loss",
+        _ => ""
+    };
+
+    private static string SideClass(string side) => side switch
+    {
+        "T" => "team-t",
+        "CT" => "team-ct",
+        _ => ""
+    };
+
+    private static string HalfName(int index) => index switch
+    {
+        0 => "1. połowa",
+        1 => "2. połowa",
+        _ => $"Dogrywka {index - 1}"
+    };
+
+    private static string TiltText(double tilt) =>
+        tilt >= 55 ? "wyraźne objawy tiltu" : tilt >= 35 ? "umiarkowane objawy" : "spokojna gra";
+
+    private static string FormatLimit(SyncGateRowDto gate) =>
+        gate.Name.StartsWith("Liczba", StringComparison.Ordinal)
+            ? gate.Limit.ToString("F0", CultureInfo.InvariantCulture)
+            : gate.Limit.ToString("F2", CultureInfo.InvariantCulture);
+
+    private static string FmtPct(double? v) =>
+        v.HasValue ? (v.Value * 100).ToString("F1", CultureInfo.InvariantCulture) + " %" : "—";
+
+    private static string FmtPctBig(double? v) =>
+        v.HasValue ? (v.Value * 100).ToString("F1", CultureInfo.InvariantCulture) + "%" : "—";
+
+    private static string FmtMs(double? v) =>
+        v.HasValue ? v.Value.ToString("F0", CultureInfo.InvariantCulture) + " ms" : "—";
+
+    private static string FmtMsBig(double? v) =>
+        v.HasValue ? v.Value.ToString("F0", CultureInfo.InvariantCulture) + " ms" : "—";
+
+    private static string FmtDeg(double? v) =>
+        v.HasValue ? v.Value.ToString("F2", CultureInfo.InvariantCulture) + "°" : "—";
+
+    private static string FmtPair(int? a, int? b) =>
+        a.HasValue && b.HasValue ? $"{a} / {b}" : "—";
+
+    private static string Initial(string? name)
+    {
+        var first = name?.FirstOrDefault(char.IsLetterOrDigit);
+        return first is null ? "?" : char.ToUpperInvariant(first.Value).ToString();
+    }
+
+    private static string Pct(double? value) =>
+        Math.Clamp(value ?? 0, 0, 100).ToString("F1", CultureInfo.InvariantCulture);
+
+    private static string TiltLevel(double tilt) => tilt >= 55 ? "high" : tilt >= 35 ? "mid" : "low";
+
+    private static string TiltClass(double tilt) => tilt >= 55 ? "score-low" : tilt >= 35 ? "score-mid" : "score-high";
+
+    private static string ScoreClass(double value) =>
+        value >= 70 ? "score-high" : value >= 40 ? "score-mid" : "score-low";
+
+    private static string ShortLabel(RadarAxisDto axis) =>
+        string.IsNullOrWhiteSpace(axis.ShortLabel) ? axis.Label : axis.ShortLabel;
+
+    private static string ComponentSummary(RadarAxisDto axis)
+    {
+        var used = axis.Components?.Where(c => !c.Missing).ToList();
+        if (used is null || used.Count == 0)
+        {
+            return "brak rozbicia składowych";
+        }
+
+        var top = used.OrderByDescending(c => c.Contribution).First();
+        return $"{used.Count} składowych · największy wkład: {top.Label}";
+    }
+
+    private static string FmtRaw(ProfileComponentDto c)
+    {
+        if (!c.Raw.HasValue)
+        {
+            return "—";
+        }
+
+        var v = c.Raw.Value;
+        return c.Unit switch
+        {
+            "ms" => v.ToString("F0", CultureInfo.InvariantCulture) + " ms",
+            "°" => v.ToString("F2", CultureInfo.InvariantCulture) + "°",
+            "×" => v.ToString("F2", CultureInfo.InvariantCulture) + "×",
+            "HP" => v.ToString("F1", CultureInfo.InvariantCulture),
+            "$" => v.ToString("F0", CultureInfo.InvariantCulture) + " $",
+            "kill/strzał" => (v * 100).ToString("F1", CultureInfo.InvariantCulture) + " %",
+            _ when c.Unit.StartsWith("udział", StringComparison.Ordinal) => (v * 100).ToString("F1", CultureInfo.InvariantCulture) + " %",
+            _ => v.ToString("F2", CultureInfo.InvariantCulture)
+        };
+    }
+
+    private static string FmtAnchor(double? v, ProfileComponentDto c)
+    {
+        if (!v.HasValue)
+        {
+            return "—";
+        }
+
+        return FmtRaw(c with { Raw = v });
+    }
+
+    private RenderFragment DimensionTip(RadarAxisDto axis, int index) => __builder =>
+    {
+        <div class="tt-src" id="tt-dim-@index">
+            <div class="tt-title"><strong>@axis.Label</strong><span class="tt-score">@axis.Value.ToString("F1", CultureInfo.InvariantCulture) / 100</span></div>
+            @if (axis.Components is { Count: > 0 } components)
+            {
+                <table class="tt-table">
+                    <thead><tr><th>Składowa</th><th class="num">Wartość</th><th class="num">Wynik</th><th class="num">Waga</th><th class="num">Wkład</th></tr></thead>
+                    <tbody>
+                        @foreach (var c in components)
+                        {
+                            <tr class="@(c.Missing ? "is-missing" : "")">
+                                <td>@c.Label<small>0 pkt = @FmtAnchor(c.Poor, c) · 100 pkt = @FmtAnchor(c.Excellent, c)</small></td>
+                                <td class="num">@(c.Missing ? "brak danych" : FmtRaw(c))</td>
+                                <td class="num">@(c.Score.HasValue ? c.Score.Value.ToString("F0", CultureInfo.InvariantCulture) : "—")</td>
+                                <td class="num">@(c.Missing ? "—" : (c.EffectiveWeight * 100).ToString("F0", CultureInfo.InvariantCulture) + " %")</td>
+                                <td class="num tt-contrib">@(c.Missing ? "—" : "+" + c.Contribution.ToString("F1", CultureInfo.InvariantCulture))</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+                <p class="tt-foot">Wynik składowej 0–100 · wkład = wynik × waga · suma wkładów = wynik wymiaru</p>
+            }
+            else
+            {
+                <p class="tt-foot">Brak rozbicia składowych dla tej sesji.</p>
+            }
+        </div>
+    };
+
+    private RenderFragment ArchetypeTile(ArchetypeMatchJson m, string role, int index) => __builder =>
+    {
+        <article class="arch-tile @(index == 0 ? "arch-primary" : "")" data-tt="tt-arch-@index" tabindex="0">
+            <div class="arch-top">
+                <span class="arch-role">@role</span>
+                <span class="conf conf-@ConfClass(m.ConfidenceLabel)">Pewność: @(m.ConfidenceLabel ?? "—") · @((m.Confidence * 100).ToString("F0", CultureInfo.InvariantCulture)) %</span>
+            </div>
+            <h4 class="arch-name">@m.Name</h4>
+            <p class="arch-desc">@m.Description</p>
+            <div class="arch-meter">
+                <span>Zgodność z regułami</span>
+                <div class="bar"><div class="fill fill-lime" style="width:@Pct(m.Score * 100)%"></div></div>
+                <b>@((m.Score * 100).ToString("F0", CultureInfo.InvariantCulture)) %</b>
+            </div>
+            <span class="arch-why">Dlaczego? <i aria-hidden="true">i</i></span>
+        </article>
+    };
+
+    private static string ConfClass(string? label) => label switch { "wysoka" => "high", "średnia" => "mid", _ => "low" };
+
+    private static string ImpactTip(ScoreRowDto row) =>
+        $"Impact sytuacyjny (opening {row.OpeningKills}/{row.OpeningDeaths}, clutche wygrane {row.ClutchWins}, killi w clutchu {row.ClutchKills}). "
+        + "Definicja: ~1.0 + 2.5·(OK−OD)/rundy + 4·(wygrane clutche + 0.25·clutch kills)/rundy.";
+
+    private static string WeaponCellTitle(ScoreRowDto row)
+    {
+        var rarityPl = SkinMetaCache.PolishRarity(row.WeaponRarity);
+        if (string.IsNullOrWhiteSpace(rarityPl))
+        {
+            return $"{row.WeaponLabel} ×{row.WeaponKills}";
+        }
+
+        return $"{row.WeaponLabel} ×{row.WeaponKills} · {rarityPl}";
+    }
+
+
+    private static string StressContext(PeakStressDto p) =>
+        $"{p.Mates + 1}v{p.Enemies} · {p.Hp} HP";
+
+
+    /// <summary>Callouty mapy dla heatmapy: [[nazwa, x, y], …] w pikselach radaru; pusty napis, gdy mapa ich nie ma.</summary>
+    private static string CalloutsJson(MapAssetDto map) =>
+        map.Callouts is { Count: > 0 } list
+            ? System.Text.Json.JsonSerializer.Serialize(list.Select(c => new object[] { c.Name, Math.Round(c.X), Math.Round(c.Y) }))
+            : "";
+
+    private static string RarityGlowClass(string? rarity) =>
+        string.IsNullOrWhiteSpace(rarity) ? "" : "rarity-" + rarity.Trim().ToLowerInvariant();
+
+    /// <summary>Map <c>ic-w-ak47</c> → <c>/icons/cs/w/ak47.svg</c> so drop-shadow can follow silhouette alpha.</summary>
+    private static string? WeaponSvgUrl(string? iconClass)
+    {
+        if (string.IsNullOrWhiteSpace(iconClass) || !iconClass.StartsWith("ic-w-", StringComparison.Ordinal))
+        {
+            return null;
+        }
+
+        var file = iconClass["ic-w-".Length..];
+        return string.IsNullOrWhiteSpace(file) ? null : $"/icons/cs/w/{file}.svg";
+    }
+
+    private static RenderFragment ArchetypeTip(ArchetypeMatchJson m, string id) => __builder =>
+    {
+        <div class="tt-src" id="@id">
+            <div class="tt-title"><strong>@m.Name</strong><span class="tt-score">@((m.Score * 100).ToString("F0", CultureInfo.InvariantCulture)) % reguł</span></div>
+            @if (m.Rules is { Count: > 0 } rules)
+            {
+                <table class="tt-table tt-arch">
+                    <thead><tr><th></th><th>Reguła</th><th class="num">Wartość</th><th class="num">Próg</th><th class="num">Waga</th></tr></thead>
+                    <tbody>
+                        @foreach (var r in rules)
+                        {
+                            <tr class="@(r.Available ? "" : "is-missing")">
+                                <td class="rule-mark @(r.Passed == true ? "ok" : r.Passed == false ? "no" : "na")">@(r.Passed == true ? "✔" : r.Passed == false ? "✘" : "–")</td>
+                                <td>@r.Label@(r.Required ? " *" : "")<small>@r.Rationale</small></td>
+                                <td class="num">@(r.Value.HasValue ? FmtRule(r.Value.Value, r.Unit) : "brak danych")</td>
+                                <td class="num">@r.Comparison @FmtRule(r.Threshold, r.Unit)</td>
+                                <td class="num">@r.Weight.ToString("0.#", CultureInfo.InvariantCulture)</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+                <p class="tt-foot">✔ spełniona · ✘ niespełniona · – brak danych (pominięta) · * reguła wymagana · pokrycie danych @((m.Coverage * 100).ToString("F0", CultureInfo.InvariantCulture)) %@(m.Eligible ? "" : " · poniżej progu przypisania")</p>
+            }
+            else
+            {
+                <p class="tt-text">@m.Description</p>
+                <p class="tt-foot">Profil zastępczy: żaden z wyraźnych profili nie osiągnął progu reguł.</p>
+            }
+        </div>
+    };
+
+    private static string FmtRule(double v, string? unit)
+    {
+        var s = Math.Abs(v) >= 100 ? v.ToString("F0", CultureInfo.InvariantCulture)
+            : Math.Abs(v) >= 10 ? v.ToString("0.#", CultureInfo.InvariantCulture)
+            : v.ToString("0.##", CultureInfo.InvariantCulture);
+        return unit switch
+        {
+            "udział" => (v * 100).ToString("0.#", CultureInfo.InvariantCulture) + " %",
+            "pkt" or "" or null => s,
+            _ => s + " " + unit
+        };
+    }
+
+    private static RenderFragment TipLines(IEnumerable<TipLineDto> lines) => __builder =>
+    {
+        <dl class="tt-dl">
+            @foreach (var line in lines)
+            {
+                <dt>@line.Label</dt>
+                <dd>@if (line.Icon is not null){<i class="ci @(line.Icon.StartsWith("ic-w-") ? "ci-w" : "") @line.Icon"></i>}@line.Value</dd>
+            }
+        </dl>
+    };
+
+    private static RenderFragment KindMark(string kind, string? icon) => __builder =>
+    {
+        if (icon is null)
+        {
+            <span class="tt-dot k-@kind"></span>
+        }
+        else
+        {
+            <i class="ci tt-ico c-@kind @(icon.StartsWith("ic-w-") && kind != "shot" ? "ci-w" : "") @icon"></i>
+        }
+    };
+
+    private RenderFragment ClusterTip(TimelineClusterDto cluster) => __builder =>
+    {
+        if (cluster.Kind == "shot")
+        {
+            var weapons = cluster.Items
+                .SelectMany(i => i.Lines.Where(l => l.Label == "Broń"))
+                .GroupBy(l => l.Value)
+                .Select(g => new TipLineDto("Broń", g.Count() > 1 ? $"{g.Key} ×{g.Count()}" : g.Key, g.First().Icon))
+                .ToList();
+            var first = cluster.Items[0].T;
+            var last = cluster.Items[^1].T;
+            <div class="tt-title"><span class="tt-dot k-shot"></span>@(cluster.Items.Count == 1 ? "Strzał" : $"Strzały ×{cluster.Items.Count}")<span class="tt-time">@FmtSec(first)@(cluster.Items.Count > 1 ? $" – {FmtSec(last)}" : "")</span></div>
+            @TipLines(weapons)
+            return;
+        }
+
+        if (cluster.Items.Count == 1)
+        {
+            var item = cluster.Items[0];
+            <div class="tt-title">@KindMark(item.Kind, item.Icon)@item.Title<span class="tt-time">@FmtSec(item.T)</span></div>
+            @TipLines(item.Lines)
+            return;
+        }
+
+        <div class="tt-title">@cluster.Items.Count zdarzeń<span class="tt-time">@FmtSec(cluster.Items[0].T) – @FmtSec(cluster.Items[^1].T)</span></div>
+        foreach (var item in cluster.Items.Take(8))
+        {
+            <div class="tt-sub">@KindMark(item.Kind, item.Icon)<b>@item.Title</b><span class="tt-time">@FmtSec(item.T)</span></div>
+            @TipLines(item.Lines)
+        }
+
+        if (cluster.Items.Count > 8)
+        {
+            <p class="tt-foot">… i @(cluster.Items.Count - 8) więcej</p>
+        }
+    };
+
+    private static MarkupString Icon(string name)
+    {
+        var body = name switch
+        {
+            "layers" => "<path d=\"M12 3 3 8l9 5 9-5-9-5Z\"/><path d=\"m3 13 9 5 9-5\"/>",
+            "bolt" => "<path d=\"M13 3 5 14h6l-1 7 8-11h-6l1-7Z\"/>",
+            "target" => "<circle cx=\"12\" cy=\"12\" r=\"8\"/><circle cx=\"12\" cy=\"12\" r=\"3\"/>",
+            "pulse" => "<path d=\"M3 12h4l2-6 4 12 2-6h6\"/>",
+            "scope" => "<circle cx=\"12\" cy=\"12\" r=\"8\"/><path d=\"M12 2v5M12 17v5M2 12h5M17 12h5\"/>",
+            "crosshair" => "<path d=\"M12 3v6M12 15v6M3 12h6M15 12h6\"/>",
+            _ => "<circle cx=\"12\" cy=\"12\" r=\"8\"/>"
+        };
+        return new MarkupString($"<svg viewBox=\"0 0 24 24\" width=\"16\" height=\"16\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\">{body}</svg>");
+    }
+
+    private RenderFragment RadarSvg() => builder =>
+    {
+        if (_radar?.Axes is not { Count: > 0 } axes)
+        {
+            return;
+        }
+
+        const double cx = 170;
+        const double cy = 150;
+        const double maxR = 80;
+        const double labelR = 108;
+        var n = axes.Count;
+        var seq = 0;
+        string F(double v) => v.ToString("F1", CultureInfo.InvariantCulture);
+
+        for (var level = 1; level <= 4; level++)
+        {
+            builder.OpenElement(seq++, "circle");
+            builder.AddAttribute(seq++, "cx", F(cx));
+            builder.AddAttribute(seq++, "cy", F(cy));
+            builder.AddAttribute(seq++, "r", F(maxR * level / 4));
+            builder.AddAttribute(seq++, "class", "radar-ring");
+            builder.CloseElement();
+        }
+
+        for (var i = 0; i < n; i++)
+        {
+            var angle = -Math.PI / 2 + i * 2 * Math.PI / n;
+            builder.OpenElement(seq++, "line");
+            builder.AddAttribute(seq++, "x1", F(cx));
+            builder.AddAttribute(seq++, "y1", F(cy));
+            builder.AddAttribute(seq++, "x2", F(cx + maxR * Math.Cos(angle)));
+            builder.AddAttribute(seq++, "y2", F(cy + maxR * Math.Sin(angle)));
+            builder.AddAttribute(seq++, "class", "radar-spoke");
+            builder.AddAttribute(seq++, "data-dim", i.ToString(CultureInfo.InvariantCulture));
+            builder.CloseElement();
+        }
+
+        var pointParts = new List<string>();
+        for (var i = 0; i < n; i++)
+        {
+            var angle = -Math.PI / 2 + i * 2 * Math.PI / n;
+            var r = maxR * Math.Clamp(axes[i].Value, 0, 100) / 100;
+            pointParts.Add($"{F(cx + r * Math.Cos(angle))},{F(cy + r * Math.Sin(angle))}");
+        }
+
+        builder.OpenElement(seq++, "polygon");
+        builder.AddAttribute(seq++, "points", string.Join(" ", pointParts));
+        builder.AddAttribute(seq++, "class", "radar-area");
+        builder.CloseElement();
+
+        for (var i = 0; i < n; i++)
+        {
+            var angle = -Math.PI / 2 + i * 2 * Math.PI / n;
+            var r = maxR * Math.Clamp(axes[i].Value, 0, 100) / 100;
+            var lx = cx + labelR * Math.Cos(angle);
+            var ly = cy + labelR * Math.Sin(angle);
+            var (anchor, dx, dy) = RadarLabelOffset(angle);
+
+            builder.OpenElement(seq++, "g");
+            builder.AddAttribute(seq++, "class", "radar-axis");
+            builder.AddAttribute(seq++, "data-dim", i.ToString(CultureInfo.InvariantCulture));
+            builder.AddAttribute(seq++, "data-tt", $"tt-dim-{i}");
+
+            builder.OpenElement(seq++, "line");
+            builder.AddAttribute(seq++, "x1", F(cx));
+            builder.AddAttribute(seq++, "y1", F(cy));
+            builder.AddAttribute(seq++, "x2", F(cx + (maxR + 26) * Math.Cos(angle)));
+            builder.AddAttribute(seq++, "y2", F(cy + (maxR + 26) * Math.Sin(angle)));
+            builder.AddAttribute(seq++, "class", "radar-hit-line");
+            builder.CloseElement();
+
+            builder.OpenElement(seq++, "circle");
+            builder.AddAttribute(seq++, "cx", F(cx + r * Math.Cos(angle)));
+            builder.AddAttribute(seq++, "cy", F(cy + r * Math.Sin(angle)));
+            builder.AddAttribute(seq++, "r", "5");
+            builder.AddAttribute(seq++, "class", "radar-dot");
+            builder.CloseElement();
+
+            builder.OpenElement(seq++, "text");
+            builder.AddAttribute(seq++, "x", F(lx + dx));
+            builder.AddAttribute(seq++, "y", F(ly + dy));
+            builder.AddAttribute(seq++, "text-anchor", anchor);
+            builder.AddAttribute(seq++, "class", "radar-label");
+            builder.AddContent(seq++, ShortLabel(axes[i]));
+            builder.CloseElement();
+
+            builder.OpenElement(seq++, "text");
+            builder.AddAttribute(seq++, "x", F(lx + dx));
+            builder.AddAttribute(seq++, "y", F(ly + dy + 13));
+            builder.AddAttribute(seq++, "text-anchor", anchor);
+            builder.AddAttribute(seq++, "class", "radar-value");
+            builder.AddContent(seq++, axes[i].Value.ToString("F0", CultureInfo.InvariantCulture));
+            builder.CloseElement();
+
+            builder.CloseElement();
+        }
+    };
+
+    /// <summary>
+    /// Representative CS2 classic-crosshair preview from raw cvars (scaled for a 0..120 viewBox) — not a
+    /// pixel-exact reproduction of the game's own renderer, close enough to compare size/gap/color/style.
+    /// </summary>
+    private static RenderFragment CrosshairSvg(CrosshairViewDto c) => builder =>
+    {
+        const double cx = 60, cy = 60, scale = 3.2, thicknessScale = 1.6;
+        // CS2 adds a baseline to gap/size (gap -3 still draws a normal cross). Without it, negative gaps
+        // from pro configs would flip the lines across the center.
+        var gap = c.Gap * scale * 0.5 + 6;
+        var length = Math.Max(c.Size, 0) * scale + 4;
+        var thickness = Math.Max(c.Thickness, 0.3) * thicknessScale;
+        var outline = Math.Max(c.OutlineThickness, 0) * 1.6;
+        var color = $"rgb({c.ColorR},{c.ColorG},{c.ColorB})";
+        var opacity = c.UseAlpha ? Math.Clamp(c.Alpha, 0, 255) / 255d : 1d;
+        string F(double v) => v.ToString("F1", CultureInfo.InvariantCulture);
+        var seq = 0;
+
+        void Line(double x1, double y1, double x2, double y2)
+        {
+            if (outline > 0)
+            {
+                builder.OpenElement(seq++, "line");
+                builder.AddAttribute(seq++, "x1", F(x1));
+                builder.AddAttribute(seq++, "y1", F(y1));
+                builder.AddAttribute(seq++, "x2", F(x2));
+                builder.AddAttribute(seq++, "y2", F(y2));
+                builder.AddAttribute(seq++, "stroke", "#000");
+                builder.AddAttribute(seq++, "stroke-opacity", F(opacity * 0.55));
+                builder.AddAttribute(seq++, "stroke-width", F(thickness + outline * 2));
+                builder.AddAttribute(seq++, "stroke-linecap", "square");
+                builder.CloseElement();
+            }
+
+            builder.OpenElement(seq++, "line");
+            builder.AddAttribute(seq++, "x1", F(x1));
+            builder.AddAttribute(seq++, "y1", F(y1));
+            builder.AddAttribute(seq++, "x2", F(x2));
+            builder.AddAttribute(seq++, "y2", F(y2));
+            builder.AddAttribute(seq++, "stroke", color);
+            builder.AddAttribute(seq++, "stroke-opacity", F(opacity));
+            builder.AddAttribute(seq++, "stroke-width", F(thickness));
+            builder.AddAttribute(seq++, "stroke-linecap", "square");
+            builder.CloseElement();
+        }
+
+        if (length > 0)
+        {
+            if (!c.TStyle)
+            {
+                Line(cx, cy - gap, cx, cy - gap - length);
+            }
+
+            Line(cx, cy + gap, cx, cy + gap + length);
+            Line(cx - gap, cy, cx - gap - length, cy);
+            Line(cx + gap, cy, cx + gap + length, cy);
+        }
+
+        if (c.Dot)
+        {
+            var dotSize = thickness + 1.5;
+            builder.OpenElement(seq++, "rect");
+            builder.AddAttribute(seq++, "x", F(cx - dotSize / 2));
+            builder.AddAttribute(seq++, "y", F(cy - dotSize / 2));
+            builder.AddAttribute(seq++, "width", F(dotSize));
+            builder.AddAttribute(seq++, "height", F(dotSize));
+            builder.AddAttribute(seq++, "fill", color);
+            builder.AddAttribute(seq++, "fill-opacity", F(opacity));
+            builder.CloseElement();
+        }
+    };
+
+    private static (string anchor, double dx, double dy) RadarLabelOffset(double angleRad)
+    {
+        var cos = Math.Cos(angleRad);
+        var sin = Math.Sin(angleRad);
+        var anchor = cos > 0.3 ? "start" : cos < -0.3 ? "end" : "middle";
+        var dx = cos > 0.3 ? 6 : cos < -0.3 ? -6 : 0;
+        var dy = sin < -0.5 ? -16 : sin > 0.5 ? 10 : 2;
+        return (anchor, dx, dy);
+    }
+}

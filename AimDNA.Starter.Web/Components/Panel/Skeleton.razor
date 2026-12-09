@@ -1,0 +1,51 @@
+@* Szkielet ładowania: szare, pulsujące bloki w kształcie treści, zamiast pustego miejsca. *@
+<div class="skel-wrap @Class" aria-busy="true" aria-live="polite">
+    <span class="sr-only">@Label</span>
+    @switch (Kind)
+    {
+        case "table":
+            @for (var i = 0; i < Rows; i++)
+            {
+                <div class="skel-row">
+                    <span class="skel skel-line" style="width:24%"></span>
+                    <span class="skel skel-line" style="width:10%"></span>
+                    <span class="skel skel-line" style="width:12%"></span>
+                    <span class="skel skel-line" style="width:16%"></span>
+                    <span class="skel skel-line" style="width:20%"></span>
+                </div>
+            }
+            break;
+        case "media":
+            <div class="skel-media">
+                <span class="skel skel-block"></span>
+                <div class="skel-lines">
+                    @for (var i = 0; i < Rows; i++)
+                    {
+                        <span class="skel skel-line" style="width:@(90 - i * 14)%"></span>
+                    }
+                </div>
+            </div>
+            break;
+        case "canvas":
+            <span class="skel skel-canvas"></span>
+            <div class="skel-row"><span class="skel skel-line" style="width:100%"></span></div>
+            break;
+        case "icon":
+            <span class="skel skel-icon"></span>
+            break;
+        default:
+            @for (var i = 0; i < Rows; i++)
+            {
+                <span class="skel skel-line" style="width:@(96 - i * 11)%"></span>
+            }
+            break;
+    }
+</div>
+
+@code {
+    /// <summary>lines | table | media | canvas | icon</summary>
+    [Parameter] public string Kind { get; set; } = "lines";
+    [Parameter] public int Rows { get; set; } = 3;
+    [Parameter] public string Label { get; set; } = "Wczytywanie…";
+    [Parameter] public string? Class { get; set; }
+}

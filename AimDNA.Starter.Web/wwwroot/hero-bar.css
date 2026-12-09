@@ -1,0 +1,109 @@
+/* Zwarty pasek u góry dashboardu (/blazor): hero + status + eksport + gablotka w jednym rzędzie.
+   Ładowany po cs2.css i cs2live.css. */
+
+.hero.hero-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+    min-height: 0;
+    padding: 16px 20px;
+    border-radius: 20px;
+    overflow: visible; /* popovery wychodzą poza pasek */
+    z-index: 5;
+}
+/* Otwarte menu (Eksport, Status, Gablotka) ma leżeć nad przyklejonym paskiem zakładek (.dash-nav, z-index 40). */
+.hero.hero-bar:has(details[data-popover][open]) { z-index: 60; }
+.hero.hero-bar::after { border-radius: 0 0 20px 20px; }
+.hero.hero-bar .hero-text { flex: 1 1 520px; min-width: 0; }
+.hero.hero-bar h1 { font-size: 24px; line-height: 1.15; }
+.hero.hero-bar h1 .csr { margin-left: 10px; }
+.hero.hero-bar .chips { margin-top: 8px; gap: 6px; align-items: center; }
+.hero.hero-bar .chips .chip { min-height: 26px; padding: 3px 10px; }
+
+.hero-actions { display: flex; align-items: center; gap: 10px; flex: 0 0 auto; }
+
+/* ---------- Popover na <details data-popover> ---------- */
+.hero-pop { position: relative; }
+.hero-pop > summary { list-style: none; cursor: pointer; user-select: none; }
+.hero-pop > summary::-webkit-details-marker { display: none; }
+.hero-pop > summary:focus-visible { outline: 2px solid var(--lime); outline-offset: 2px; }
+.hero-pop-panel {
+    position: absolute;
+    z-index: 40;
+    top: calc(100% + 6px);
+    left: 0;
+    min-width: 260px;
+    max-width: min(520px, 92vw);
+    margin: 0;
+    padding: 12px 14px;
+    background: var(--card-2);
+    border: 1px solid var(--line-strong);
+    border-radius: 14px;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+    font-size: 13px;
+    color: var(--ink);
+}
+.hero-actions .hero-pop-panel { left: auto; right: 0; }
+.chip-caret { margin-left: 6px; font-size: 10px; opacity: 0.7; }
+.hero-pop[open] > summary .chip-caret { display: inline-block; transform: rotate(180deg); }
+
+/* Status */
+.status-list { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; align-items: center; }
+.status-list dt { color: var(--muted); font-size: 12px; }
+.status-list dd { margin: 0; }
+.status-list .ok { color: var(--lime); font-weight: 600; }
+.status-list .fail { color: var(--red); font-weight: 600; }
+.status-list .chip-code { display: flex; align-items: center; gap: 8px; padding: 0; }
+.status-list .chip-code code { font-size: 12px; white-space: nowrap; }
+.status-chip .hero-pop-panel { min-width: 380px; }
+
+/* Ostrzeżenie synchronizacji (warn) jako żółty chip */
+.chip-warn { color: var(--yellow); background: rgba(255, 213, 79, 0.12); border-color: rgba(255, 213, 79, 0.35); }
+.sync-chip .hero-pop-panel strong { display: block; margin-bottom: 4px; }
+.sync-chip .hero-pop-panel p { margin: 0 0 6px; }
+
+/* Baner fail: jedna linia, szczegóły zwinięte */
+.sync-warn.sync-warn-slim { padding: 8px 14px; align-items: center; margin: 10px 0; }
+.sync-warn-slim .sync-warn-icon { flex-basis: 22px; height: 22px; font-size: 13px; }
+.sync-warn-slim summary { cursor: pointer; list-style: none; }
+.sync-warn-slim summary::-webkit-details-marker { display: none; }
+.sync-warn-slim summary strong { font-size: 14px; }
+.sync-warn-more { margin-left: 8px; color: var(--lime); font-size: 12.5px; text-decoration: underline; }
+.sync-warn-slim details[open] .sync-warn-more { display: none; }
+
+/* Eksport ▾ */
+.export-menu > summary { display: inline-flex; align-items: center; gap: 6px; }
+.export-menu-panel { display: grid; gap: 2px; min-width: 240px; padding: 8px; }
+.export-menu-panel > a {
+    display: flex; justify-content: space-between; gap: 14px; align-items: baseline;
+    padding: 7px 10px; border-radius: 10px; color: var(--ink); text-decoration: none;
+}
+.export-menu-panel > a:hover, .export-menu-panel > a:focus-visible { background: rgba(255, 255, 255, 0.06); }
+.export-menu-panel > a .muted { font-size: 12px; }
+.export-menu-panel .export-more { border-top: 1px solid var(--line); margin-top: 4px; padding: 6px 10px 2px; }
+.export-menu-panel .export-more > summary { color: var(--muted); font-size: 12.5px; }
+.export-menu-panel .export-more ul {
+    position: static; width: auto; max-height: 260px; overflow: auto;
+    padding: 6px 0 0; background: none; border: 0; box-shadow: none;
+}
+.export-menu-panel { width: min(440px, 92vw); }
+
+/* Gablotka: ikona z licznikiem */
+.trophy-case.tc-compact { display: block; padding: 0; background: none; border: 0; border-radius: 0; z-index: auto; }
+.tc-compact > summary { display: inline-flex; align-items: center; gap: 6px; }
+.tc-compact .tc-avatar { width: 40px; height: 40px; border-radius: 10px; font-size: 17px; }
+.tc-count {
+    min-width: 22px; padding: 1px 6px; border-radius: 999px; text-align: center;
+    font-size: 11.5px; font-weight: 700; color: #12180d; background: var(--map-accent, var(--lime));
+}
+.tc-compact .hero-pop-panel { display: grid; gap: 8px; }
+.tc-compact .tc-items { flex-wrap: wrap; max-width: 360px; }
+
+@media (max-width: 760px) {
+    .hero.hero-bar { padding: 12px 14px; }
+    .hero.hero-bar h1 { font-size: 20px; }
+    .hero-actions { width: 100%; justify-content: flex-end; }
+    .hero-bar .chips .hero-pop-panel { position: fixed; left: 12px; right: 12px; top: auto; max-width: none; }
+}

@@ -1,0 +1,38 @@
+@* Wspólny nagłówek stron (/matches, /cele, /raport): tytuł, opis w „i”, chipy pod tytułem i akcje
+   po prawej. Odpowiednik paska meczu z dashboardu (.hero-bar). Style: pages.css. *@
+<section class="hero hero-compact page-header @Class" @attributes="Attributes">
+    <div class="page-header-main">
+        <div class="page-header-title">
+            <h1>@if (TitleContent is not null) { @TitleContent } else { @Title }</h1>
+            @if (!string.IsNullOrWhiteSpace(Info))
+            {
+                <MetricInfo Text="@Info" Title="@Title" />
+            }
+        </div>
+        @if (Chips is not null)
+        {
+            <div class="chips">@Chips</div>
+        }
+    </div>
+    @if (Actions is not null)
+    {
+        <div class="page-header-actions">@Actions</div>
+    }
+</section>
+
+@code {
+    [Parameter] public string Title { get; set; } = "";
+
+    [Parameter] public RenderFragment? TitleContent { get; set; }
+
+    /// <summary>Opis strony — w tooltipie „i”, nie jako zdanie pod tytułem.</summary>
+    [Parameter] public string? Info { get; set; }
+
+    [Parameter] public RenderFragment? Chips { get; set; }
+
+    [Parameter] public RenderFragment? Actions { get; set; }
+
+    [Parameter] public string? Class { get; set; }
+
+    [Parameter(CaptureUnmatchedValues = true)] public IReadOnlyDictionary<string, object>? Attributes { get; set; }
+}

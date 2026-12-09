@@ -1,0 +1,392 @@
+/* AimDNA — drobne usprawnienia panelu: podpowiedzi metryk, trendy, szkielety, puste stany, kopiowanie,
+   zakładki sekcji, ikony map/broni na liście meczów, skróty replaya. Kolory z tokenów blazor.css. */
+
+/* ---------- Podpowiedź „i” ---------- */
+.mi {
+    display: inline-grid;
+    place-items: center;
+    width: 18px;
+    height: 18px;
+    margin-left: 6px;
+    border-radius: 50%;
+    color: var(--muted);
+    cursor: help;
+    vertical-align: middle;
+    flex: none;
+    transition: color 0.15s, background 0.15s;
+}
+.mi:hover, .mi:focus-visible { color: var(--lime); background: rgba(191, 242, 90, 0.1); outline: none; }
+.kpi-head > span:first-child { display: inline-flex; align-items: center; }
+
+.tt .mi-what { display: block; line-height: 1.5; }
+.tt .mi-good { display: block; margin-top: 8px; color: var(--ink); line-height: 1.5; }
+.tt .mi-good b { color: var(--lime); font-weight: 650; }
+.tt .mi-bench { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin-top: 10px; }
+.tt .mi-bench > span { display: grid; gap: 1px; padding: 6px 8px; border-radius: 8px; background: rgba(255, 255, 255, 0.05); }
+.tt .mi-bench small { color: var(--muted); font-size: 10.5px; }
+.tt .mi-bench b { font-variant-numeric: tabular-nums; font-size: 12.5px; }
+.tt .tt-foot { display: block; }
+.tt { max-width: min(420px, calc(100vw - 16px)); }
+
+/* ---------- Strzałki trendu ---------- */
+.trend {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    padding: 2px 7px;
+    border-radius: 999px;
+    font-size: 11.5px;
+    font-weight: 650;
+    line-height: 1.3;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+    vertical-align: middle;
+}
+.trend-arrow { font-size: 9px; }
+.trend-up { color: var(--lime); background: rgba(191, 242, 90, 0.12); }
+.trend-down { color: var(--red); background: rgba(255, 93, 108, 0.12); }
+.trend-flat { color: var(--muted); background: rgba(255, 255, 255, 0.06); }
+.kpi-value-row { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.metric-list b .trend, .cs-top .trend { margin-left: 6px; }
+
+/* ---------- Szkielety ładowania ---------- */
+.skel {
+    display: block;
+    border-radius: 8px;
+    background: linear-gradient(90deg, rgba(255, 255, 255, 0.05) 0%, rgba(255, 255, 255, 0.11) 45%, rgba(255, 255, 255, 0.05) 90%);
+    background-size: 220% 100%;
+    animation: skel-shine 1.4s ease-in-out infinite;
+}
+.skel-wrap { display: grid; gap: 10px; }
+.skel-line { height: 12px; }
+.skel-row { display: flex; gap: 14px; align-items: center; padding: 6px 0; }
+.skel-media { display: grid; grid-template-columns: minmax(140px, 0.9fr) 1.4fr; gap: 20px; align-items: center; }
+.skel-block { height: 150px; border-radius: 14px; }
+.skel-lines { display: grid; gap: 12px; }
+.skel-canvas { width: 100%; aspect-ratio: 16 / 9; max-height: 460px; border-radius: 14px; }
+.skel-icon { width: 54px; height: 20px; border-radius: 6px; }
+.skel-wrap .skel-icon { display: inline-block; }
+@keyframes skel-shine { from { background-position: 120% 0; } to { background-position: -120% 0; } }
+@media (prefers-reduced-motion: reduce) { .skel { animation: none; } }
+.replay-pending { position: absolute; visibility: hidden; height: 0; overflow: hidden; }
+.replay-card { position: relative; }
+
+/* ---------- Puste stany ---------- */
+.empty {
+    display: flex;
+    gap: 16px;
+    align-items: flex-start;
+    padding: 22px 22px;
+    border-radius: 16px;
+    border: 1px dashed var(--line-strong);
+    background: rgba(255, 255, 255, 0.02);
+}
+.empty-compact { padding: 14px 16px; gap: 12px; }
+.empty-ico {
+    display: grid;
+    place-items: center;
+    width: 48px;
+    height: 48px;
+    flex: none;
+    border-radius: 14px;
+    color: var(--lime);
+    background: rgba(191, 242, 90, 0.09);
+}
+.empty-compact .empty-ico { width: 38px; height: 38px; border-radius: 11px; }
+.empty-compact .empty-ico svg { width: 20px; height: 20px; }
+.empty-body { display: grid; gap: 4px; min-width: 0; }
+.empty-title { font-size: 14.5px; font-weight: 650; }
+.empty-text { color: var(--ink-soft); font-size: 13px; max-width: 640px; }
+.empty-text code { overflow-wrap: anywhere; }
+.empty-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.card > .empty { margin-top: 4px; }
+
+/* ---------- Kopiowanie ---------- */
+.copy-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 3px 8px;
+    border-radius: 999px;
+    border: 1px solid var(--line-strong);
+    background: transparent;
+    color: var(--ink-soft);
+    font: inherit;
+    font-size: 11.5px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: color 0.15s, border-color 0.15s, background 0.15s;
+}
+.copy-btn:hover { color: var(--lime); border-color: rgba(191, 242, 90, 0.45); }
+.copy-btn:focus-visible { outline: 2px solid var(--lime); outline-offset: 2px; }
+.copy-btn.is-done { color: var(--lime); border-color: rgba(191, 242, 90, 0.45); background: rgba(191, 242, 90, 0.1); }
+.copy-btn.is-fail { color: var(--red); border-color: rgba(255, 93, 108, 0.45); }
+.chip-code { display: inline-flex; align-items: center; gap: 8px; padding-right: 5px; }
+.chip-code code { color: var(--ink-soft); font-size: 11.5px; }
+.chip-link { color: var(--lime); }
+.chip-link:hover { border-color: rgba(191, 242, 90, 0.45); }
+
+/* ---------- Zakładki sekcji dashboardu ---------- */
+.dash-nav {
+    position: sticky;
+    top: 8px;
+    z-index: 40;
+    margin: 14px 0;
+    padding: 6px;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    /* Bez backdrop-filter: rozmycie pod przyklejonym paskiem kosztowało przemalowanie przy każdym przewinięciu. */
+    background: rgba(13, 20, 16, 0.96);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
+}
+.dash-nav-row { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; }
+.dash-nav-row::-webkit-scrollbar { display: none; }
+.dash-tab {
+    flex: none;
+    padding: 6px 14px;
+    border-radius: 999px;
+    color: var(--ink-soft);
+    font-size: 12.5px;
+    font-weight: 600;
+    white-space: nowrap;
+    transition: background 0.15s, color 0.15s;
+}
+.dash-tab:hover { color: var(--ink); background: rgba(255, 255, 255, 0.06); }
+.dash-tab.active { color: #12180d; background: var(--lime); }
+.dash-tab:focus-visible { outline: 2px solid var(--lime); outline-offset: 1px; }
+[data-nav], [data-tab] { scroll-margin-top: 72px; }
+
+/* Zakładki zamiast przewijania: pasek z rolą tablist + przycisk powrotu po skoku z osi czasu na mapę. */
+.dash-nav { display: flex; align-items: center; gap: 6px; }
+.dash-nav[hidden] { display: none; }
+.dash-nav-row { flex: 1 1 auto; min-width: 0; }
+.dash-tab { cursor: pointer; }
+.dash-back {
+    flex: none;
+    padding: 6px 12px;
+    border-radius: 999px;
+    border: 1px solid rgba(191, 242, 90, 0.45);
+    background: transparent;
+    color: var(--lime);
+    font: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+}
+.dash-back:hover { background: rgba(191, 242, 90, 0.1); }
+.dash-back[hidden] { display: none; }
+/* Przed pierwszym uruchomieniem skryptu (prerender) widać tylko Przegląd, żeby strona nie mignęła całością. */
+body:not([data-dash-tab]) .dash-nav ~ [data-tab]:not([data-tab~="przeglad"]) { display: none; }
+
+/* Przegląd: Best Performer i Archetyp obok siebie (jedna kolumna na wąskim ekranie). */
+.dash-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 14px; margin: 14px 0; align-items: stretch; }
+.dash-pair > .card { margin: 0; min-width: 0; }
+
+/* Profil: jedna karta zamiast słupków + kart + osobnego radaru (te same 5 liczb raz). */
+.profile-merged { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 18px; align-items: center; }
+.profile-merged .radar-box { min-width: 0; }
+.profile-merged .radar-svg { max-width: 400px; }
+.dim-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.dim-row {
+    display: grid;
+    grid-template-columns: minmax(110px, 1fr) 48px minmax(80px, 1.3fr);
+    grid-template-areas: "title score bar" "meta meta meta";
+    align-items: center;
+    gap: 2px 12px;
+    padding: 8px 10px;
+    border-radius: 10px;
+    border: 1px solid var(--line);
+    background: var(--card-2, rgba(255, 255, 255, 0.02));
+    transition: border-color 0.15s, background 0.15s;
+}
+.dim-row.is-hover { border-color: var(--lime); background: var(--card-3, rgba(255, 255, 255, 0.05)); }
+.dim-row .dim-title { grid-area: title; }
+.dim-row .dim-score { grid-area: score; font-size: 18px; text-align: right; }
+.dim-row .bar { grid-area: bar; }
+.dim-row .dim-meta { grid-area: meta; }
+@media (max-width: 1100px) {
+    .profile-merged { grid-template-columns: minmax(0, 1fr); }
+    .dash-pair { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* ---------- Lista meczów: ikony map i broni, share code ---------- */
+.match-map { display: inline-flex; align-items: center; gap: 10px; min-width: 0; }
+.match-map-ico {
+    width: 30px;
+    height: 30px;
+    flex: none;
+    border-radius: 8px;
+    object-fit: cover;
+    background: var(--card-3);
+    box-shadow: 0 0 0 1px var(--line);
+}
+.match-map-fallback { display: inline-grid; place-items: center; font-size: 12px; font-weight: 700; color: var(--muted); }
+.match-weapon { display: inline-flex; align-items: center; gap: 6px; min-width: 0; color: var(--ink-soft); font-size: 12.5px; }
+.match-weapon img { width: 54px; height: 20px; object-fit: contain; filter: brightness(0) invert(0.85); opacity: 0.9; }
+.match-weapon i.ci { font-size: 18px; }
+.match-weapon small { color: var(--muted); }
+.match-share { display: flex; align-items: center; gap: 6px; margin-top: 3px; }
+.match-share code { color: var(--muted); font-size: 11px; }
+.match-row.match-row-v2 { grid-template-columns: 1.1fr 1.15fr 1.2fr 0.6fr 1.15fr 1.2fr 1.7fr 0.6fr; }
+@media (max-width: 980px) {
+    .match-row.match-row-v2 { grid-template-columns: 1fr 1fr 1fr; }
+    .match-row.match-row-v2.match-head { display: none; }
+}
+
+/* ---------- Replay: skróty klawiszowe ---------- */
+kbd {
+    display: inline-block;
+    min-width: 18px;
+    padding: 0 5px;
+    margin: 0 1px;
+    border-radius: 5px;
+    border: 1px solid var(--line-strong);
+    border-bottom-width: 2px;
+    background: var(--card-3);
+    color: var(--ink);
+    font: 600 11px/1.5 ui-monospace, "Cascadia Mono", Consolas, monospace;
+    text-align: center;
+}
+.rp-keys-btn { min-width: 34px; }
+.rp-help {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+    gap: 6px 16px;
+    margin: 10px 0;
+    padding: 12px 14px;
+    border-radius: 12px;
+    background: var(--card-2);
+    border: 1px solid var(--line);
+    font-size: 12.5px;
+    color: var(--ink-soft);
+}
+.rp-help span { display: flex; align-items: center; gap: 8px; }
+.rp-help kbd { min-width: 64px; }
+.rp-map-wrap { position: relative; }
+.rp-osd {
+    position: absolute;
+    top: 12px;
+    left: 50%;
+    transform: translateX(-50%);
+    padding: 6px 14px;
+    border-radius: 999px;
+    background: rgba(7, 12, 9, 0.82);
+    color: var(--ink);
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.2s;
+}
+.rp-osd.on { opacity: 1; }
+
+/* Archetyp (Przegląd): bez pustego kafla „Drugorzędny”; w wolnym miejscu 3 profile najbliżej progu. */
+.arch-grid.arch-grid-solo { grid-template-columns: minmax(0, 1fr); }
+.arch-next { display: grid; gap: 4px; padding: 12px 14px; border-radius: 14px; border: 1px dashed var(--line); }
+.arch-next-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 2px; }
+.arch-more { font-size: 12px; font-weight: 600; color: var(--lime); white-space: nowrap; }
+.arch-more:hover { text-decoration: underline; }
+.arch-next .arch-cand { padding: 3px 6px; }
+
+/* „Dlaczego ten archetyp?” (Profil): pełna szerokość, paski w 2 kolumnach, nagłówek do lewej. */
+.arch-reasons .arch-cands { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px 28px; }
+.arch-reasons .arch-cand { grid-template-columns: minmax(150px, 1fr) minmax(120px, 1.4fr) 44px; }
+@media (max-width: 900px) { .arch-reasons .arch-cands { grid-template-columns: minmax(0, 1fr); } }
+
+/* ---------- Runda 2: karta Rundy z podzakładkami ---------- */
+.rounds-tabs { margin: 10px 0 12px; }
+.help-btn {
+    display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 50%;
+    border: 1px solid var(--line-strong); color: var(--ink-soft); font-weight: 700; font-size: 13px;
+}
+.help-btn:hover { color: var(--lime); border-color: var(--lime); }
+.rounds-help .hero-pop-panel { left: auto; right: 0; min-width: 380px; display: grid; gap: 6px; }
+.rounds-help-panel h5 { margin: 6px 0 0; font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
+.rounds-help-panel h5:first-child { margin-top: 0; }
+.rounds-help-panel p { margin: 0; font-size: 12px; line-height: 1.45; }
+.rounds-help-panel .rounds-legend, .rounds-help-panel .eco-legend, .tl-legend-pop { display: flex; flex-wrap: wrap; gap: 6px 12px; margin: 0; }
+.stress-chip { cursor: pointer; color: var(--orange); border-color: rgba(245, 138, 58, 0.35); background: rgba(245, 138, 58, 0.1); }
+.stress-chip.is-current { border-color: var(--orange); }
+
+/* Replay jako podzakładka: bez własnej karty; select rundy niewidoczny (zostaje dla skrótów [ ]). */
+.replay-embedded { display: grid; gap: 8px; }
+.replay-embedded-tools { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; min-height: 0; }
+.replay-round-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.replay-keys { font-size: 11.5px; }
+.replay-keys kbd { font-size: 10.5px; }
+.replay-approx { width: fit-content; cursor: help; }
+.replay-no-track .rp-scope-box { display: none; }
+
+/* ---------- Celowanie: jedna karta statystyk ---------- */
+.aim-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 18px; }
+.aim-row {
+    display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 2px 10px;
+    padding: 7px 0; border-top: 1px solid var(--line);
+}
+.aim-row:nth-child(-n + 2) { border-top: 0; }
+.aim-k { font-size: 13px; font-weight: 600; color: var(--ink-soft); }
+.aim-row > b { font-size: 15px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.aim-row > .bar { grid-column: 1 / -1; }
+.aim-row > small { grid-column: 1 / -1; font-size: 11.5px; }
+.aim-missing { margin: 10px 0 0; font-size: 12px; }
+@media (max-width: 700px) { .aim-grid { grid-template-columns: minmax(0, 1fr); } .aim-row:nth-child(2) { border-top: 1px solid var(--line); } }
+
+/* Flash bang efficiency jako akordeon z KPI w nagłówku. */
+.flash-eff.flash-eff-disc { margin-top: 12px; display: block; gap: 0; }
+.flash-eff-disc > summary { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; }
+.flash-eff-title { font-weight: 650; color: var(--ink); }
+.flash-eff-disc .flash-eff-kpis { font-weight: 500; }
+.flash-eff-note { margin: 0 0 8px; font-size: 12px; }
+
+/* ---------- Mecz: sortowanie scoreboardu, zwinięta synchronizacja ---------- */
+.sb-table th.sortable { cursor: pointer; user-select: none; white-space: nowrap; }
+.sb-table th.sortable:hover { color: var(--ink); }
+.sb-table th.sort-desc::after { content: " ▾"; color: var(--lime); }
+.sb-table th.sort-asc::after { content: " ▴"; color: var(--lime); }
+.sb-more-btn { margin-left: 6px; }
+.sync-disc { margin-top: 4px; }
+.sync-disc .sync-table { margin: 0; }
+
+/* ---------- Animacja przełączania zakładek dashboardu (panel-ux.js dodaje .tab-enter) ---------- */
+/* Bez opacity, filter i clip-path: każde z nich robi z wrappera „backdrop root”, więc szkło kart
+   (backdrop-filter) znikało na czas animacji. Sam transform szkła nie psuje. */
+@keyframes dash-tab-enter {
+    from { transform: translate3d(var(--tab-dx, 18px), 0, 0); }
+    to { transform: none; }
+}
+.tab-enter { animation: dash-tab-enter 0.3s cubic-bezier(0.2, 0.7, 0.2, 1) both; animation-delay: calc(var(--tab-i, 0) * 45ms); }
+.dash-tab { transition: background 0.2s ease, color 0.2s ease, box-shadow 0.2s ease, transform 0.15s ease; }
+.dash-tab.active { box-shadow: 0 4px 14px rgba(191, 242, 90, 0.25); }
+.dash-tab:active { transform: scale(0.97); }
+
+/* ---------- Podzakładki karty Rundy: segmentowany przełącznik na całą szerokość (tylko .rounds-tabs, /cele bez zmian) ---------- */
+.tabs.tabs-sub.rounds-tabs {
+    width: 100%; margin: 12px 0 14px; padding: 5px; border-radius: 14px;
+    border: 1px solid var(--line-strong); background: rgba(0, 0, 0, 0.25);
+}
+.rounds-tabs .tabs-row { gap: 6px; overflow-x: visible; }
+.rounds-tabs .tab {
+    flex: 1 1 0; min-width: 0; padding: 10px 14px; border-radius: 10px;
+    font-size: 14px; font-weight: 700; letter-spacing: 0.02em; text-align: center;
+    transition: background 0.2s ease, color 0.2s ease, box-shadow 0.2s ease;
+}
+.rounds-tabs .tab.is-active { box-shadow: 0 4px 16px rgba(191, 242, 90, 0.28); }
+.rounds-tabs .tab:not(.is-active):hover { background: rgba(191, 242, 90, 0.08); color: var(--lime); }
+@keyframes rounds-view-in { from { transform: translate3d(0, 8px, 0); } to { transform: none; } }
+.rounds-view { animation: rounds-view-in 0.25s ease both; }
+
+@media (prefers-reduced-motion: reduce) {
+    .tab-enter, .rounds-view { animation: none; }
+    .dash-tab, .rounds-tabs .tab { transition: none; }
+}
+
+/* Nagłówek (menu użytkownika) zawsze nad przyklejonym paskiem zakładek (.dash-nav 40) i paskiem hero (5 / 60 z otwartym popoverem). */
+.topbar { position: relative; z-index: 70; }
+.user-menu-panel { z-index: 80; }
+
+/* Panorama mapy (.pano, fixed) leży nad zwykłą treścią i daje kartom lekki „przezroczysty” odcień. Element w trakcie
+   animacji (transform) tworzy własny kontekst warstw i malował się NAD panoramą, więc karta była na moment pełna,
+   a „przezroczysta” dopiero po animacji. Panorama na z-index 1 zostaje nad treścią także w trakcie animacji
+   (pointer-events: none, więc nic nie blokuje); hero (5), pasek zakładek (40) i nagłówek (70) dalej są nad nią. */
+.app-frame > .pano { z-index: 1; }

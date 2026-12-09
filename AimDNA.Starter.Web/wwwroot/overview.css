@@ -1,0 +1,50 @@
+/* Zakładka Przegląd na /blazor: KPI w jednym rzędzie, niższe Best Performer i Archetyp.
+   Ładowany jako ostatni, nadpisuje blazor.css i density.css. */
+
+/* ---------- KPI: zawsze 5 w jednym rzędzie; w wąskim oknie poziomy pasek zamiast 3 + 2 / 2 + 2 + 1 ---------- */
+.kpi-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.kpi-grid .kpi { min-width: 0; }
+.kpi-grid .kpi-head { gap: 8px; }
+.kpi-grid .kpi-head > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kpi-grid .kpi-note { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 1300px) {
+    .kpi-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+    .kpi-grid .kpi-icon { display: none; }
+}
+@media (max-width: 1100px) {
+    .kpi-grid {
+        grid-template-columns: none;
+        grid-auto-flow: column;
+        grid-auto-columns: minmax(170px, 1fr);
+        overflow-x: auto;
+        scroll-snap-type: x proximity;
+        scrollbar-width: thin;
+        padding-bottom: 4px;
+    }
+    .kpi-grid > .kpi { scroll-snap-align: start; }
+}
+
+/* ---------- Para Best Performer + Archetyp: wysokość według treści, nie do wyższej karty ---------- */
+.dash-pair { align-items: start; }
+
+/* Best Performer: obraz ok. 140 px, zastrzeżenie w tooltipie „i” nagłówka */
+.best-weapon-body { grid-template-columns: minmax(160px, 0.7fr) minmax(0, 1.3fr); gap: 14px; align-items: start; }
+.best-weapon-art { padding: 10px; gap: 6px; justify-content: center; min-height: 140px; }
+.best-weapon-art img { max-height: 140px; width: min(100%, 240px); }
+.best-weapon-stats { gap: 10px; }
+.best-weapon-name { font-size: 18px; }
+.best-weapon-metrics { gap: 8px; }
+.best-weapon-metrics li { padding: 7px 10px; grid-template-columns: 1fr auto; grid-template-areas: "label label" "value sub"; align-items: baseline; }
+.best-weapon-metrics li > span { grid-area: label; }
+.best-weapon-metrics li > strong { grid-area: value; font-size: 17px; }
+.best-weapon-metrics li > small { grid-area: sub; }
+.best-weapon-runners { gap: 2px; }
+.best-weapon-runners .best-runner { padding: 3px 8px; }
+
+/* Archetyp: tylko główny (+ drugorzędny), lista „najbliżej progu” jest w zakładce Profil */
+.arch-card { gap: 10px; }
+.arch-grid:not(.arch-grid-solo) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.arch-tile { gap: 6px; }
+.arch-primary .arch-name { font-size: 22px; }
+.arch-grid:not(.arch-grid-solo) .arch-name { font-size: 18px; }
+.arch-more-line { display: inline-block; align-self: flex-start; }

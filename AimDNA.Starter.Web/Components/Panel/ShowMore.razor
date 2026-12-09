@@ -1,0 +1,52 @@
+@typeparam TItem
+@* Lista z limitem: pokazuje pierwsze Count elementów i przycisk „Pokaż wszystkie (n)”.
+   Kontener (div/ul) z klasą ContainerClass, element z szablonu ItemTemplate. *@
+@if (Items.Count > 0)
+{
+    @if (List)
+    {
+        <ul class="@ContainerClass">
+            @foreach (var item in Visible)
+            {
+                @ItemTemplate(item)
+            }
+        </ul>
+    }
+    else
+    {
+        <div class="@ContainerClass">
+            @foreach (var item in Visible)
+            {
+                @ItemTemplate(item)
+            }
+        </div>
+    }
+    @if (Items.Count > Count)
+    {
+        <button type="button" class="show-more-btn" aria-expanded="@(_all ? "true" : "false")" @onclick="() => _all = !_all">
+            @(_all ? LessLabel : $"{MoreLabel} ({Items.Count})")
+        </button>
+    }
+}
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<TItem> Items { get; set; } = Array.Empty<TItem>();
+
+    [Parameter, EditorRequired] public RenderFragment<TItem> ItemTemplate { get; set; } = default!;
+
+    /// <summary>Ile elementów widać przed rozwinięciem.</summary>
+    [Parameter] public int Count { get; set; } = 3;
+
+    [Parameter] public string? ContainerClass { get; set; }
+
+    /// <summary>Kontener jako ul zamiast div.</summary>
+    [Parameter] public bool List { get; set; }
+
+    [Parameter] public string MoreLabel { get; set; } = "Pokaż wszystkie";
+
+    [Parameter] public string LessLabel { get; set; } = "Pokaż mniej";
+
+    private bool _all;
+
+    private IEnumerable<TItem> Visible => _all ? Items : Items.Take(Count);
+}

@@ -1,0 +1,41 @@
+@* Przyjazny pusty stan: ikona, krótki tytuł, co zrobić dalej i opcjonalne przyciski. *@
+<div class="empty @(Compact ? "empty-compact" : "") @Class" role="status">
+    <span class="empty-ico" aria-hidden="true">@((MarkupString)IconSvg(Icon))</span>
+    <div class="empty-body">
+        <strong class="empty-title">@Title</strong>
+        @if (Text is not null)
+        {
+            <p class="empty-text">@Text</p>
+        }
+        @if (ChildContent is not null)
+        {
+            <div class="empty-actions">@ChildContent</div>
+        }
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+    [Parameter] public string? Text { get; set; }
+    /// <summary>matches | rounds | map | target | chart | crosshair | replay | list</summary>
+    [Parameter] public string Icon { get; set; } = "list";
+    [Parameter] public bool Compact { get; set; }
+    [Parameter] public string? Class { get; set; }
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    private static string IconSvg(string name)
+    {
+        var body = name switch
+        {
+            "matches" => "<rect x=\"4\" y=\"5\" width=\"16\" height=\"14\" rx=\"3\"/><path d=\"M4 10h16M9 5v14\"/>",
+            "rounds" => "<circle cx=\"12\" cy=\"12\" r=\"8\"/><path d=\"M12 7v5l3 2\"/>",
+            "map" => "<path d=\"M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2Z\"/><path d=\"M9 4v14M15 6v14\"/>",
+            "target" => "<circle cx=\"12\" cy=\"12\" r=\"8\"/><circle cx=\"12\" cy=\"12\" r=\"3\"/>",
+            "chart" => "<path d=\"M4 20V10M10 20V4M16 20v-7M22 20H2\"/>",
+            "crosshair" => "<path d=\"M12 3v6M12 15v6M3 12h6M15 12h6\"/>",
+            "replay" => "<circle cx=\"12\" cy=\"12\" r=\"8\"/><path d=\"m10 9 5 3-5 3V9Z\"/>",
+            _ => "<path d=\"M5 7h14M5 12h14M5 17h9\"/>"
+        };
+        return $"<svg viewBox=\"0 0 24 24\" width=\"26\" height=\"26\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\">{body}</svg>";
+    }
+}

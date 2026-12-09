@@ -1,0 +1,90 @@
+@using System.Globalization
+@* Ikonka „i” z podpowiedzią: co mierzy metryka i jaka wartość jest dobra (MetricHelp + progi SkillBenchmarks).
+   Korzysta z warstwy tooltipów z dash.js (data-tt + .tt-src), więc działa też na klawiaturze przez focus.
+   Bez Key (albo z nieznanym Key) i z parametrem Text pokazuje dowolny opis, np. opis karty z CardHead. *@
+@if (_entry is not null)
+{
+    <span class="mi @Class" data-tt tabindex="0" role="button" aria-label="@($"Co to jest: {_entry.Title}")">
+        <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><circle cx="8" cy="8" r="7" fill="none" stroke="currentColor" stroke-width="1.4" /><path d="M8 7v4.2M8 4.6v.1" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" /></svg>
+        <span class="tt-src">
+            <span class="tt-title"><strong>@_entry.Title</strong></span>
+            <span class="tt-text mi-what">@_entry.What</span>
+            <span class="mi-good"><b>Dobra wartość:</b> @_entry.Good</span>
+            @if (_bench.Count > 0)
+            {
+                <span class="mi-bench">
+                    @foreach (var (tier, value) in _bench)
+                    {
+                        <span><small>@tier</small><b>@value</b></span>
+                    }
+                </span>
+            }
+            @if (Anchor is { } a)
+            {
+                <span class="tt-foot">W skali profilu: 0 pkt = @Fmt(a.Poor, a.Unit), 100 pkt = @Fmt(a.Excellent, a.Unit)</span>
+            }
+            @if (Trend is { } t)
+            {
+                <span class="tt-foot">Średnia z @t.PreviousCount @(t.PreviousCount == 1 ? "poprzedniego meczu" : "poprzednich meczów"): @FormatValue(t.PreviousAverage)</span>
+            }
+        </span>
+    </span>
+}
+else if (!string.IsNullOrWhiteSpace(Text) || ChildContent is not null)
+{
+    <span class="mi @Class" data-tt tabindex="0" role="button" aria-label="@(Title is null ? "Opis" : $"Opis: {Title}")">
+        <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><circle cx="8" cy="8" r="7" fill="none" stroke="currentColor" stroke-width="1.4" /><path d="M8 7v4.2M8 4.6v.1" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" /></svg>
+        <span class="tt-src">
+            @if (!string.IsNullOrWhiteSpace(Title))
+            {
+                <span class="tt-title"><strong>@Title</strong></span>
+            }
+            <span class="tt-text mi-what">@if (ChildContent is not null) { @ChildContent } else { @Text }</span>
+        </span>
+    </span>
+}
+
+@code {
+    /// <summary>Klucz metryki z MetricHelp. Pusty, gdy ikonka ma pokazać tylko <see cref="Text"/>.</summary>
+    [Parameter] public string Key { get; set; } = "";
+
+    /// <summary>Dowolny opis (np. opis karty), używany, gdy Key nie wskazuje metryki z MetricHelp.</summary>
+    [Parameter] public string? Text { get; set; }
+
+    /// <summary>Opis ze znacznikami (kod, klawisze, linki) — zamiast <see cref="Text"/>.</summary>
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>Tytuł tooltipa dla <see cref="Text"/> (opcjonalnie).</summary>
+    [Parameter] public string? Title { get; set; }
+
+    /// <summary>Dodatkowa klasa CSS ikonki.</summary>
+    [Parameter] public string? Class { get; set; }
+
+    /// <summary>Składowa profilu z kotwicami 0/100 pkt dla tego meczu (opcjonalnie).</summary>
+    [Parameter] public MetricAnchor? Anchor { get; set; }
+
+    [Parameter] public MetricTrend? Trend { get; set; }
+
+    /// <summary>Formatowanie wartości trendu (domyślnie jak liczba z 2 miejscami).</summary>
+    [Parameter] public Func<double, string>? Format { get; set; }
+
+    private MetricHelp.Entry? _entry;
+    private IReadOnlyList<(string Tier, string Value)> _bench = Array.Empty<(string, string)>();
+
+    protected override void OnParametersSet()
+    {
+        _entry = string.IsNullOrEmpty(Key) ? null : MetricHelp.Get(Key);
+        _bench = _entry is null ? Array.Empty<(string, string)>() : MetricHelp.Benchmarks(_entry);
+    }
+
+    private string FormatValue(double v) => Format?.Invoke(v) ?? v.ToString("0.##", CultureInfo.InvariantCulture);
+
+    private static string Fmt(double v, string unit) => unit switch
+    {
+        "ms" => v.ToString("F0", CultureInfo.InvariantCulture) + " ms",
+        "°" => v.ToString("0.##", CultureInfo.InvariantCulture) + "°",
+        "×" => v.ToString("0.##", CultureInfo.InvariantCulture) + "×",
+        _ when unit.StartsWith("udział", StringComparison.Ordinal) => (v * 100).ToString("0.#", CultureInfo.InvariantCulture) + " %",
+        _ => v.ToString("0.##", CultureInfo.InvariantCulture)
+    };
+}

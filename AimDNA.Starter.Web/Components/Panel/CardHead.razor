@@ -1,0 +1,55 @@
+@* Wspólny nagłówek karty: tytuł, opis w tooltipie „i” (MetricInfo z parametrem Text) i akcje po prawej.
+   W trybie kompaktowym (body.density-compact) opis jest tylko w tooltipie; w trybie pełnym widać go
+   jak dawniej jako p.muted pod tytułem, a ikonka jest ukryta (density.css). *@
+<header class="card-head @Class">
+    <div>
+        <div class="card-head-title">
+            @if (Level == 4)
+            {
+                <h4>@if (TitleContent is not null) { @TitleContent } else { @Title }</h4>
+            }
+            else
+            {
+                <h3>@if (TitleContent is not null) { @TitleContent } else { @Title }</h3>
+            }
+            @if (InfoContent is not null)
+            {
+                <MetricInfo Title="@Title" Class="card-head-info">@InfoContent</MetricInfo>
+            }
+            else if (!string.IsNullOrWhiteSpace(Info))
+            {
+                <MetricInfo Text="@Info" Title="@Title" Class="card-head-info" />
+            }
+        </div>
+        @if (InfoContent is not null)
+        {
+            <p class="muted card-desc">@InfoContent</p>
+        }
+        else if (!string.IsNullOrWhiteSpace(Info))
+        {
+            <p class="muted card-desc">@Info</p>
+        }
+    </div>
+    @ChildContent
+</header>
+
+@code {
+    [Parameter] public string Title { get; set; } = "";
+
+    /// <summary>Tytuł z własnym znacznikiem (np. ikoną); gdy podany, zastępuje <see cref="Title"/> w nagłówku.</summary>
+    [Parameter] public RenderFragment? TitleContent { get; set; }
+
+    /// <summary>Opis karty — trafia do tooltipa „i”.</summary>
+    [Parameter] public string? Info { get; set; }
+
+    /// <summary>Opis ze znacznikami (kod, klawisze, linki); zastępuje <see cref="Info"/>.</summary>
+    [Parameter] public RenderFragment? InfoContent { get; set; }
+
+    /// <summary>3 (domyślnie) dla h3, 4 dla h4.</summary>
+    [Parameter] public int Level { get; set; } = 3;
+
+    [Parameter] public string? Class { get; set; }
+
+    /// <summary>Akcje i pigułki po prawej stronie nagłówka.</summary>
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+}
