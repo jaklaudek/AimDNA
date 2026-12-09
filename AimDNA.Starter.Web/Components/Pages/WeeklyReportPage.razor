@@ -1,0 +1,383 @@
+@page "/raport"
+@using System.Globalization
+@inject WeeklyReportService Reports
+
+<PageTitle>Raport tygodniowy · AimDNA</PageTitle>
+
+<AppHeader Current="weekly" />
+
+<div class="wr">
+@if (_vm is null || _vm.TotalMatches == 0)
+{
+    <PageHeader Title="Raport tygodniowy" Info="Trendy, najlepszy i najgorszy mecz, archetyp i postęp celów z ostatniego tygodnia." />
+    <section class="card">
+        <p class="muted">Brak meczów. Wgraj mecz na stronie <a href="/matches">Mecze</a> — raport pojawi się po pierwszej analizie.</p>
+    </section>
+}
+else
+{
+    var r = _vm.Report;
+    var weekScore = r.Trends.FirstOrDefault(t => t.Definition.Id == WeeklyReports.Overall)?.ThisWeek;
+    @* Jeden pasek nagłówka: ocena tygodnia (wynik skrzynki) po lewej, tytuł, chipy i nawigacja obok.
+       Wrapper CaseReveal zostaje; w trakcie animacji taśma zajmuje całą szerokość (pages.css). *@
+    <div class="wr-headbar">
+    <CaseReveal Score="weekScore" Title="Ocena tygodnia · średni overall"
+                StorageKey="@($"{r.WeekStart:yyyy-MM-dd}-{weekScore:F0}")">
+    <PageHeader Title="@($"Raport tygodniowy · tydzień {r.IsoWeek}")" Class="wr-hero"
+                Info="@HeaderInfo(r)">
+        <Chips>
+            <span class="chip chip-muted">@WeekRange(r)@(_vm.IsCurrentWeek ? " (trwa)" : "")</span>
+            <span class="chip chip-map">@r.Matches.Count @WeeklyReports.MatchesWord(r.Matches.Count)</span>
+            @if (r.Matches.Count > 0)
+            {
+                <span class="chip chip-ok">@r.Wins W</span>
+                <span class="chip chip-fail">@r.Losses P</span>
+                @if (r.Draws > 0)
+                {
+                    <span class="chip chip-muted">@r.Draws R</span>
+                }
+            }
+            <span class="chip chip-muted">poprz. tydzień: @r.PreviousWeekMatches</span>
+        </Chips>
+        <Actions>
+            <div class="wr-nav">
+                @if (_vm.Older is { } older)
+                {
+                    <a class="btn btn-sm btn-ghost" href="/raport?tydzien=@WeeklyReportService.WeekParam(older)">← T@(IsoWeek(older))</a>
+                }
+                @if (_vm.Newer is { } newer)
+                {
+                    <a class="btn btn-sm btn-ghost" href="/raport?tydzien=@WeeklyReportService.WeekParam(newer)">T@(IsoWeek(newer)) →</a>
+                }
+                @if (!_vm.IsCurrentWeek)
+                {
+                    <a class="btn btn-sm btn-ghost" href="/raport?tydzien=@WeeklyReportService.WeekParam(WeeklyReports.WeekStart(DateTimeOffset.Now))">Bieżący</a>
+                }
+            </div>
+        </Actions>
+    </PageHeader>
+    </CaseReveal>
+    </div>
+
+    <div class="wr-top">
+        <section class="card" aria-label="Najważniejsze">
+            <header class="card-head"><h3>W skrócie</h3></header>
+            @* Cele są w karcie „Postęp celów” niżej — tu tylko jedna linia podsumowania zamiast listy. *@
+            <ul class="wr-headlines">
+                @foreach (var h in r.Headlines.Where(h => !IsGoalHeadline(h)).Take(3))
+                {
+                    <li>@h</li>
+                }
+                @if (GoalSummary(r) is { } goalLine)
+                {
+                    <li><a href="#cele-tygodnia">@goalLine</a></li>
+                }
+                @if (r.Headlines.Count == 0)
+                {
+                    <li class="muted">Bez wyraźnych zmian — metryki w granicach zwykłych wahań.</li>
+                }
+            </ul>
+        </section>
+        @if (r.Best is { } best)
+        {
+            @MatchCard(best, "best", "Najlepszy")
+        }
+        @if (r.Worst is { } worst)
+        {
+            @MatchCard(worst, "worst", "Najsłabszy")
+        }
+        else if (r.Matches.Count > 0)
+        {
+            <section class="card"><p class="muted">Jeden mecz w tygodniu — nie ma z czym porównać.</p></section>
+        }
+    </div>
+
+    <div class="wr-mid">
+        <section class="card" aria-label="Trendy metryk">
+            <CardHead Title="Trendy metryk" Info="Średnia tygodnia vs odniesienie. Wykres: kolejne mecze tygodnia, kreska = odniesienie." />
+            <div class="drag-scroll">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>Metryka</th>
+                            <th>Tydzień</th>
+                            <th>Odn.</th>
+                            <th>Zmiana</th>
+                            <th>Mecze</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var t in r.Trends.Where(t => t.ThisWeek is not null || t.Reference is not null))
+                        {
+                            <tr>
+                                <td>@t.Definition.Label<span class="wr-hint" title="@(t.Definition.HigherIsBetter ? "więcej = lepiej" : "mniej = lepiej")">@(t.Definition.HigherIsBetter ? "↑" : "↓")</span></td>
+                                <td><strong>@(t.ThisWeek is { } tw ? WeeklyReports.FormatValue(t.Definition.Id, tw) : "—")</strong></td>
+                                <td class="muted">@(t.Reference is { } rf ? WeeklyReports.FormatValue(t.Definition.Id, rf) : "—")</td>
+                                <td>
+                                    @if (t.Delta is { } delta)
+                                    {
+                                        <span class="wr-delta @DirClass(t.Direction)">@WeeklyReports.Arrow(t.Direction) @WeeklyReports.FormatDelta(t.Definition.Id, delta)</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="muted">—</span>
+                                    }
+                                </td>
+                                <td>@Spark(t)</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <div class="wr-side">
+            <section class="card" aria-label="Archetyp">
+                <header class="card-head"><h3>Archetyp</h3></header>
+                @if (r.Archetype.Current is null)
+                {
+                    <p class="muted">Brak archetypu w meczach tego tygodnia.</p>
+                }
+                else
+                {
+                    <div class="wr-arch">
+                        @if (r.Archetype.Previous is { } prevA && r.Archetype.Changed)
+                        {
+                            <span class="chip chip-muted">@prevA</span>
+                            <span>→</span>
+                        }
+                        <span class="chip chip-map">@r.Archetype.Current</span>
+                        <span class="muted">@(r.Archetype.Changed ? "zmiana stylu gry" : r.Archetype.Previous is null ? "pierwszy znany" : "bez zmian")</span>
+                    </div>
+                    @if (r.Archetype.Counts.Count > 1)
+                    {
+                        <p class="muted" style="margin:8px 0 0">W tygodniu: @string.Join(", ", r.Archetype.Counts.Select(c => $"{c.Name} ×{c.Matches}"))</p>
+                    }
+                }
+            </section>
+
+            <section class="card" aria-label="Ostatnie tygodnie">
+                <CardHead Title="Ostatnie 8 tygodni" Info="Średni overall · liczba meczów" />
+                @{
+                    var maxO = Math.Max(1, r.RecentWeeks.Select(w => w.AverageOverall ?? 0).DefaultIfEmpty(0).Max());
+                    var weeksWithData = r.RecentWeeks.Where(w => w.Matches > 0).ToList();
+                }
+                @if (weeksWithData.Count < 3)
+                {
+                    @* Przy 1–2 tygodniach z meczami wykres byłby pusty — wystarczą liczby w jednym wierszu. *@
+                    <div class="wr-weeks-few">
+                        @foreach (var w in weeksWithData)
+                        {
+                            <a class="wr-week-num @(w.WeekStart == r.WeekStart ? "cur" : "")" href="/raport?tydzien=@WeeklyReportService.WeekParam(w.WeekStart)">
+                                <small>T@(IsoWeek(w.WeekStart))</small>
+                                <b>@(w.AverageOverall is { } ao1 ? ao1.ToString("0", CultureInfo.InvariantCulture) : "—")</b>
+                                <span>@w.Matches @WeeklyReports.MatchesWord(w.Matches)</span>
+                            </a>
+                        }
+                    </div>
+                }
+                else
+                {
+                <div class="wr-weeks">
+                    @foreach (var w in r.RecentWeeks)
+                    {
+                        <a class="wr-week @(w.WeekStart == r.WeekStart ? "cur" : "")" href="/raport?tydzien=@WeeklyReportService.WeekParam(w.WeekStart)" title="Tydzień @IsoWeek(w.WeekStart): @w.Matches @WeeklyReports.MatchesWord(w.Matches), @w.Wins W">
+                            <b>@(w.AverageOverall is { } ao ? ao.ToString("0", CultureInfo.InvariantCulture) : "")</b>
+                            <i style="height:@Pct((w.AverageOverall ?? 0) / maxO * 70)%"></i>
+                            <span>T@(IsoWeek(w.WeekStart))·@w.Matches</span>
+                        </a>
+                    }
+                </div>
+                }
+            </section>
+        </div>
+    </div>
+
+    <section class="card" aria-label="Cele treningowe" id="cele-tygodnia">
+        <CardHead Title="Postęp celów treningowych">
+            <InfoContent>Okno ostatnich meczów jak na stronie <a href="/cele">Cele</a>: liczba zaliczonych przed tygodniem → po nim. Kropki: mecze tego tygodnia. Na górze cele, które zmieniły się w tym tygodniu.</InfoContent>
+        </CardHead>
+        @if (r.Goals.Count == 0)
+        {
+            <p class="muted">W meczach tego tygodnia nie ma metryk powiązanych z celami.</p>
+        }
+        else
+        {
+            var changedGoals = r.Goals.Where(GoalChanged).ToList();
+            var orderedGoals = changedGoals.Concat(r.Goals.Where(g => !GoalChanged(g))).ToList();
+            if (changedGoals.Count == 0)
+            {
+                <p class="muted">Żaden cel nie zmienił się w tym tygodniu.</p>
+            }
+            <ShowMore Items="orderedGoals" Count="changedGoals.Count" ContainerClass="wr-goals" MoreLabel="Pokaż wszystkie cele">
+                <ItemTemplate Context="g">
+                    <div class="wr-goal">
+                        <strong title="@g.Goal.Describe()">@g.Goal.Title</strong>
+                        <span class="chip @GoalChip(g.Change)">@GoalLabel(g)</span>
+                        <div class="muted">
+                            <span class="wr-dots">
+                                @foreach (var p in g.After.Window.Where(p => p.PlayedUtc >= r.WeekStart && p.PlayedUtc < r.WeekEnd))
+                                {
+                                    <i class="@(p.Met ? "ok" : "miss")" title="@WeeklyReports.FormatValue(g.Goal.MetricId, p.Value)"></i>
+                                }
+                            </span>
+                            @g.Goal.Describe() · okno @g.Before.MatchesMet → @g.After.MatchesMet@(g.After.MatchesToGo is > 0 ? $" · brakuje {g.After.MatchesToGo}" : "")
+                        </div>
+                    </div>
+                </ItemTemplate>
+            </ShowMore>
+        }
+    </section>
+}
+</div>
+
+@code {
+    [SupplyParameterFromQuery(Name = "tydzien")]
+    public string? Week { get; set; }
+
+    private WeeklyReportViewModel? _vm;
+
+    protected override void OnParametersSet()
+    {
+        DateOnly? week = DateOnly.TryParseExact(Week, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var d) ? d : null;
+        _vm = Reports.Build(week);
+    }
+
+    private static int IsoWeek(DateTimeOffset weekStart) => ISOWeek.GetWeekOfYear(weekStart.DateTime);
+
+    private static string WeekRange(WeeklyReport r)
+    {
+        var pl = CultureInfo.GetCultureInfo("pl-PL");
+        var a = r.WeekStart.ToLocalTime();
+        var b = r.WeekEnd.ToLocalTime().AddDays(-1);
+        return $"{a.ToString("d MMM", pl)} – {b.ToString("d MMM yyyy", pl)}";
+    }
+
+    private static string Pct(double v) => Math.Clamp(v, 2, 100).ToString("0.#", CultureInfo.InvariantCulture);
+
+    private static string DirClass(TrendDirection d) => d switch
+    {
+        TrendDirection.Better => "wr-better",
+        TrendDirection.Worse => "wr-worse",
+        _ => "wr-stable",
+    };
+
+    private static string GoalChip(GoalChange c) => c switch
+    {
+        GoalChange.NewlyAchieved or GoalChange.KeptAchieved or GoalChange.Closer => "chip-ok",
+        GoalChange.Lost or GoalChange.Further => "chip-fail",
+        _ => "chip-muted",
+    };
+
+    private static string HeaderInfo(WeeklyReport r) =>
+        "Trendy, najlepszy i najsłabszy mecz, archetyp i postęp celów z tygodnia. Porównanie: "
+        + (r.Trends.FirstOrDefault(t => t.Reference is not null)?.ComparedTo ?? "brak wcześniejszych meczów") + ".";
+
+    private static bool IsGoalHeadline(string h) =>
+        h.StartsWith("Cel osiągnięty", StringComparison.Ordinal) || h.StartsWith("Cel wypadł", StringComparison.Ordinal);
+
+    /// <summary>Jedna linia o celach do „W skrócie” (szczegóły są w karcie postępu celów).</summary>
+    private static string? GoalSummary(WeeklyReport r)
+    {
+        var achieved = r.Goals.Count(g => g.Change == GoalChange.NewlyAchieved);
+        var lost = r.Goals.Count(g => g.Change == GoalChange.Lost);
+        if (achieved == 0 && lost == 0)
+        {
+            return null;
+        }
+
+        var parts = new List<string>();
+        if (achieved > 0)
+        {
+            parts.Add($"osiągnięte: {achieved}");
+        }
+
+        if (lost > 0)
+        {
+            parts.Add($"wypadły z zaliczenia: {lost}");
+        }
+
+        return $"Cele tygodnia — {string.Join(", ", parts)} (szczegóły niżej).";
+    }
+
+    /// <summary>Cel ze zmianą w tym tygodniu (zaliczony, utracony, bliżej albo dalej od progu).</summary>
+    private static bool GoalChanged(WeeklyGoalChange g) =>
+        g.Change is GoalChange.NewlyAchieved or GoalChange.Lost or GoalChange.Closer or GoalChange.Further;
+
+    private static string GoalLabel(WeeklyGoalChange g) => g.Change switch
+    {
+        GoalChange.NewlyAchieved => "osiągnięty ✓",
+        GoalChange.KeptAchieved => "utrzymany",
+        GoalChange.Closer => "bliżej celu",
+        GoalChange.Lost => "wypadł z zaliczenia",
+        GoalChange.Further => "dalej od celu",
+        _ => "bez zmian",
+    };
+
+    private RenderFragment MatchCard(WeeklyMatchHighlight h, string cls, string title) => __builder =>
+    {
+        var m = h.Match;
+        <section class="card wr-match @cls">
+            <h4><span>@title · @(m.MapName ?? "mapa?")</span><span class="muted">@m.PlayedUtc.ToLocalTime().ToString("ddd d MMM HH:mm", CultureInfo.GetCultureInfo("pl-PL"))</span></h4>
+            <div>
+                <span class="big" data-count="@(m.Overall is { } oc ? oc.ToString("0", CultureInfo.InvariantCulture) : "")">@(m.Overall is { } o ? o.ToString("0", CultureInfo.InvariantCulture) : "—")</span>
+                <span class="muted"> overall</span>
+                @if (!string.IsNullOrEmpty(m.ScoreText))
+                {
+                    <span class="chip @(m.Result == "win" ? "chip-ok" : m.Result == "loss" ? "chip-fail" : "chip-muted")" style="margin-left:8px">@m.ScoreText</span>
+                }
+                @if (m.Archetype is { } a)
+                {
+                    <span class="chip chip-muted" style="margin-left:6px">@a</span>
+                }
+            </div>
+            @if (h.Notes.Count > 0)
+            {
+                <ul>
+                    @foreach (var n in h.Notes)
+                    {
+                        <li>@n</li>
+                    }
+                </ul>
+            }
+            <a class="btn btn-sm btn-ghost" style="justify-self:start" href="/blazor?match=@m.SessionId">Otwórz mecz →</a>
+        </section>
+    };
+
+    private RenderFragment Spark(WeeklyMetricTrend t) => __builder =>
+    {
+        var s = t.Series;
+        if (s.Count == 0)
+        {
+            <span class="muted">—</span>
+            return;
+        }
+
+        const double w = 110, hgt = 22, pad = 3;
+        var min = s.Min();
+        var max = s.Max();
+        if (t.Reference is { } rf)
+        {
+            min = Math.Min(min, rf);
+            max = Math.Max(max, rf);
+        }
+
+        var span = max - min;
+        double X(int i) => s.Count == 1 ? w / 2 : pad + i * (w - 2 * pad) / (s.Count - 1);
+        double Y(double v) => span <= 0 ? hgt / 2 : hgt - pad - (v - min) / span * (hgt - 2 * pad);
+        var pts = string.Join(" ", s.Select((v, i) => $"{X(i).ToString("0.#", CultureInfo.InvariantCulture)},{Y(v).ToString("0.#", CultureInfo.InvariantCulture)}"));
+        var color = t.Direction switch { TrendDirection.Better => "var(--lime)", TrendDirection.Worse => "var(--red)", _ => "var(--muted)" };
+        <svg class="wr-spark" width="@w" height="@hgt" viewBox="0 0 @w @hgt" role="img" aria-label="Wartości w kolejnych meczach">
+            @if (t.Reference is { } r0)
+            {
+                var y0 = Y(r0).ToString("0.#", CultureInfo.InvariantCulture);
+                <line x1="0" x2="@w" y1="@y0" y2="@y0" stroke="rgba(255,255,255,0.25)" stroke-dasharray="3 3" />
+            }
+            <polyline points="@pts" fill="none" stroke="@color" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+            @for (var i = 0; i < s.Count; i++)
+            {
+                <circle cx="@X(i).ToString("0.#", CultureInfo.InvariantCulture)" cy="@Y(s[i]).ToString("0.#", CultureInfo.InvariantCulture)" r="2.5" fill="@color"><title>@WeeklyReports.FormatValue(t.Definition.Id, s[i])</title></circle>
+            }
+        </svg>
+    };
+}
