@@ -1,0 +1,32 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <IsPackable>false</IsPackable>
+    <UseWindowsForms>true</UseWindowsForms>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" Version="10.0.14" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
+    <PackageReference Include="xunit" Version="2.9.3" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="3.1.4">
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+      <PrivateAssets>all</PrivateAssets>
+    </PackageReference>
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\AimDNA.Starter.csproj" />
+    <ProjectReference Include="..\..\AimDNA.Starter.Web\AimDNA.Starter.Web.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Short real demo (first ~90 s of a de_dust2 match) for the ingest → report E2E test. -->
+    <None Include="..\examples\e2e_short_de_dust2.dem" Condition="Exists('..\examples\e2e_short_de_dust2.dem')" Link="examples\e2e_short_de_dust2.dem" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>

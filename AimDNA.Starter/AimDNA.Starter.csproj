@@ -1,0 +1,64 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <!-- VersionInfo / Assembly metadata — czytelny produkt (mniej „anonimowy” unsigned .NET z Downloads) -->
+    <AssemblyTitle>AimDNA Logger</AssemblyTitle>
+    <Product>AimDNA</Product>
+    <Company>AimDNA — praca inżynierska</Company>
+    <Authors>AimDNA</Authors>
+    <Description>AimDNA — logger myszy i klawiatury CS2 (Raw Input), mostek lokalny do dashboardu Web.</Description>
+    <Copyright>Copyright (c) 2026</Copyright>
+    <Version>1.0.0</Version>
+    <!-- Stamp for Vac Toja / field builds — verify in exe properties or mouse-log metadata Writer. -->
+    <InformationalVersion>1.0.0-thesis-20261107b</InformationalVersion>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(LoggerOnly)' == 'true'">
+    <DefineConstants>$(DefineConstants);LOGGER_ONLY</DefineConstants>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="AimDNA.Starter.Tests" />
+  </ItemGroup>
+
+  <!-- Parked eye-tracking (OpenCV) and scratch build/working copies (_build_*); never part of the app. -->
+  <ItemGroup>
+    <Compile Remove="_parked\**;_build_*\**" />
+    <Content Remove="_parked\**;_build_*\**" />
+    <EmbeddedResource Remove="_parked\**;_build_*\**" />
+    <None Remove="_parked\**;_build_*\**" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Remove="_backup\**" />
+    <None Include="_backup\**" />
+  </ItemGroup>
+
+  <!-- Nested test project must not be compiled into the WinForms app. -->
+  <ItemGroup>
+    <Compile Remove="AimDNA.Starter.Tests\**" />
+    <EmbeddedResource Remove="AimDNA.Starter.Tests\**" />
+    <None Remove="AimDNA.Starter.Tests\**" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\AimDNA.Ingest.Core\AimDNA.Ingest.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Update="gamestate_integration_mysz.cfg">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <None Include="go-parser\mysz-demo-parser.exe" Condition="Exists('go-parser\mysz-demo-parser.exe') and '$(LoggerOnly)' != 'true'">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <Link>go-parser\mysz-demo-parser.exe</Link>
+    </None>
+  </ItemGroup>
+
+</Project>

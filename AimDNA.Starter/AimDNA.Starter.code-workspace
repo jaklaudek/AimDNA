@@ -1,0 +1,13 @@
+{
+	"folders": [
+		{
+			"path": "."
+		},
+		{
+			"path": "../AimDNA.Starter.Web"
+		},
+		{
+			"path": "../AimDNA.MllReader"
+		}
+	]
+}

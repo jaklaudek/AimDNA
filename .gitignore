@@ -1,0 +1,64 @@
+# --- .NET / Visual Studio ---
+**/bin/
+**/obj/
+**/.vs/
+*.user
+*.suo
+*.userprefs
+*.rsuser
+TestResults/
+*.trx
+*.coverage
+*.coveragexml
+.idea/
+.vscode/*
+!.vscode/extensions.json
+
+# --- publikacje i paczki ---
+**/publish/
+*.zip
+*.nupkg
+
+# --- Go parser: binarka budowana lokalnie / w CI ---
+**/go-parser/*.exe
+
+# --- dane empiryczne i nagrania (dane osobowe, duże pliki) ---
+*.dem
+*.dem.gz
+*.dem.bz2
+*.mll
+*.mll.gz
+*.mlog
+*.mlog.gz
+AimDNA.Starter/data/raw/
+AimDNA.Starter/data/logs/
+AimDNA.Starter/data/manifests/
+AimDNA.Starter/data/derived/
+
+# --- lokalne ustawienia i sekrety ---
+**/secrets.bin
+**/.env*
+**/appsettings.Development.json
+**/appsettings.*.local.json
+
+# --- katalogi robocze (zostają tylko na dysku) ---
+**/_backup/
+**/_parked/
+**/_build_*/
+**/.claude/
+**/.cursor/
+**/thesis-agent-pack/
+.cursorignore
+**/.cursorignore
+.gitignore.old-downloads
+
+# --- system ---
+Thumbs.db
+desktop.ini
+.DS_Store
+
+# --- dokumentacja pracy (poza repo) ---
+/docs/
+
+# fixture testu E2E (krótkie demo)
+!AimDNA.Starter/examples/e2e_short_de_dust2.dem

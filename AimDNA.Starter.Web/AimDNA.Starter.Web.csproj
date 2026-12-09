@@ -1,0 +1,41 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UserSecretsId>aimdna-starter-web-7d1c52e3</UserSecretsId>
+    <AssemblyTitle>AimDNA Dashboard</AssemblyTitle>
+    <Product>AimDNA</Product>
+    <Company>AimDNA — praca inżynierska</Company>
+    <Authors>AimDNA</Authors>
+    <Description>AimDNA — lokalny dashboard Blazor (statystyki CS2).</Description>
+    <Copyright>Copyright (c) 2026</Copyright>
+    <Version>1.0.0</Version>
+    <InformationalVersion>1.0.0-thesis-20261107b</InformationalVersion>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\AimDNA.Ingest.Core\AimDNA.Ingest.Core.csproj" />
+    <InternalsVisibleTo Include="AimDNA.Starter.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Remove="_backup/**" />
+    <Content Remove="_backup/**" />
+  </ItemGroup>
+
+  <!-- Skin meta (~5–6 MB) must sit next to the running exe for SkinMetaCache File I/O. -->
+  <ItemGroup>
+    <Content Update="wwwroot\weapons\bymykel\skins.index.json"
+             CopyToOutputDirectory="PreserveNewest"
+             CopyToPublishDirectory="PreserveNewest" />
+    <Content Update="wwwroot\weapons\bymykel\csgo_polish.tokens.json"
+             CopyToOutputDirectory="PreserveNewest"
+             CopyToPublishDirectory="PreserveNewest" />
+    <Content Update="wwwroot\weapons\bymykel\base_weapons.index.json"
+             CopyToOutputDirectory="PreserveNewest"
+             CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>
