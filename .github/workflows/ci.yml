@@ -1,0 +1,31 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  build-test:
+    # WinForms / net10.0-windows projects need a Windows runner.
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: AimDNA.Starter/go-parser/go.mod
+          cache-dependency-path: AimDNA.Starter/go-parser/go.sum
+
+      - name: Build Go demo parser
+        working-directory: AimDNA.Starter/go-parser
+        run: go build -o mysz-demo-parser.exe .
+
+      - name: Build
+        run: dotnet build AimDNA.sln --configuration Release --nologo
+
+      - name: Test
+        run: dotnet test AimDNA.sln --configuration Release --no-build --nologo
