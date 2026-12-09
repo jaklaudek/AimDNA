@@ -1,0 +1,28 @@
+@* Export actions for the selected match, as one "Eksport ▾" menu in the dashboard hero bar:
+   printable report (PDF), PNG snapshot, the full CSV set and single CSV tables. *@
+@if (!string.IsNullOrWhiteSpace(SessionId))
+{
+    var id = Uri.EscapeDataString(SessionId);
+    <details class="hero-pop export-menu" data-popover>
+        <summary class="btn btn-sm" aria-label="Eksport raportu meczu">Eksport <span aria-hidden="true">▾</span></summary>
+        <nav class="hero-pop-panel export-menu-panel" aria-label="Eksport raportu meczu">
+            <a href="/report/@id?auto=pdf" target="_blank" rel="noopener" title="Otwiera raport i okno drukowania — wybierz „Zapisz jako PDF”"><strong>PDF</strong><span class="muted">raport do druku</span></a>
+            <a href="/report/@id?auto=png" target="_blank" rel="noopener" title="Pobiera raport jako obraz PNG"><strong>PNG</strong><span class="muted">obraz raportu</span></a>
+            <a href="/api/features/@id/export.zip" download title="Wszystkie tabele meczu jako pliki CSV w archiwum ZIP"><strong>CSV (pełny, ZIP)</strong><span class="muted">wszystkie tabele</span></a>
+            <a href="/report/@id" target="_blank" rel="noopener"><strong>Podgląd raportu</strong><span class="muted">nowa karta</span></a>
+            <details class="export-more">
+                <summary>Pojedyncze tabele CSV</summary>
+                <ul>
+                    @foreach (var (name, description) in MatchExportService.Tables)
+                    {
+                        <li><a href="@($"/api/features/{id}/export/{name}.csv")" download title="@description">@(name).csv</a> <span class="muted">@description</span></li>
+                    }
+                </ul>
+            </details>
+        </nav>
+    </details>
+}
+
+@code {
+    [Parameter, EditorRequired] public string? SessionId { get; set; }
+}
