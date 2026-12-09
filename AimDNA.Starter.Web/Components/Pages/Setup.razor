@@ -1,0 +1,643 @@
+@page "/setup"
+@using System.Globalization
+@using AimDNA.Ingest
+@implements IDisposable
+@inject LoggerLinkService Logger
+@inject SteamProfileService Profiles
+@inject NavigationManager Nav
+
+@* Setup wizard. Steps, texts and validation are shared with the tray wizard (SetupSteps / SetupValidator in Ingest.Core);
+   values live in the tray app's settings.json and travel over the bridge, so both sides always show the same thing. *@
+
+<AppHeader Current="setup" />
+
+@if (!LoggerReachable)
+{
+    <p class="notice notice-fail setup-offline" role="alert" id="setup-offline">
+        @(_loadMessage ?? "Brak połączenia z aplikacją w zasobniku.") Ustawienia są zapisywane w aplikacji @AppBranding.Name (ikona przy zegarze), więc musi działać na tym komputerze. Strona połączy się sama, gdy ją uruchomisz.
+    </p>
+}
+
+<section class="setup-shell">
+    <nav class="setup-rail" aria-label="Kroki kreatora">
+        <p class="setup-rail-title">Kreator ustawień</p>
+        <ol>
+            @for (var i = 0; i < Steps.Count; i++)
+            {
+                var index = i;
+                var s = Steps[i];
+                <li class="@RailClass(index)">
+                    <button type="button" @onclick="() => Go(index)" aria-current="@(index == _index ? "step" : null)">
+                        <span class="setup-rail-no">@(IsDone(s) && index != _index ? "✓" : (index + 1).ToString(CultureInfo.InvariantCulture))</span>
+                        <span>@s.Label</span>
+                    </button>
+                </li>
+            }
+        </ol>
+        <p class="setup-sync" id="setup-sync">@SyncText()</p>
+    </nav>
+
+    <div class="card setup-main" id="setup-step" data-step="@Current.Id">
+        <p class="setup-kicker">Krok @(_index + 1) z @Steps.Count</p>
+        <div class="setup-progress" aria-hidden="true"><i style="width:@ProgressPercent()%"></i></div>
+        <h1>@Current.Question</h1>
+        <p class="setup-lead">@Current.Lead</p>
+
+        @switch (Current.Id)
+        {
+            case SetupSteps.Dpi:
+                <label class="field-label" for="dpi">DPI myszy</label>
+                <div class="setup-inline">
+                    <input id="dpi" class="field setup-big @Bad(SetupFields.MouseDpi)" inputmode="numeric" placeholder="np. 800" autocomplete="off" maxlength="6"
+                           @bind="_dpiText" @bind:event="oninput" @bind:after="Touch" />
+                    <span class="setup-unit">DPI</span>
+                </div>
+                <div class="chips setup-presets">
+                    @foreach (var preset in new[] { 400, 800, 1200, 1600, 3200 })
+                    {
+                        <button type="button" class="btn btn-sm @(_dpiText == preset.ToString(CultureInfo.InvariantCulture) ? "btn-primary" : "")" @onclick="() => PickDpi(preset)">@preset</button>
+                    }
+                </div>
+                <p class="setup-metric">@DpiMetric()</p>
+                break;
+
+            case SetupSteps.Sensitivity:
+                @if (_state?.Detected is { Sensitivity: { } ds } detected)
+                {
+                    <p class="setup-detected" id="sens-detected">
+                        <span class="pill pill-ok">wykryto w CS2</span>
+                        sensitivity <b>@Fmt(ds)</b>@(detected.ZoomSensitivityRatio is { } dz ? $" · zoom_sensitivity_ratio {Fmt(dz)}" : "")
+                        <button type="button" class="btn btn-sm" @onclick="UseDetected">Użyj tej wartości</button>
+                    </p>
+                }
+                else
+                {
+                    <p class="setup-detected setup-detected-miss">Nie znaleziono configu CS2 na komputerze z aplikacją. Wpisz wartość z gry.</p>
+                }
+                <div class="setup-two">
+                    <div>
+                        <label class="field-label" for="sens">sensitivity</label>
+                        <input id="sens" class="field setup-big @Bad(SetupFields.Sensitivity)" inputmode="decimal" placeholder="np. 1.25" autocomplete="off"
+                               @bind="_sensText" @bind:event="oninput" @bind:after="Touch" />
+                    </div>
+                    <div>
+                        <label class="field-label" for="zoom">zoom_sensitivity_ratio</label>
+                        <input id="zoom" class="field setup-big @Bad(SetupFields.ZoomSensitivityRatio)" inputmode="decimal" placeholder="1" autocomplete="off"
+                               @bind="_zoomText" @bind:event="oninput" @bind:after="Touch" />
+                    </div>
+                </div>
+                @if (_state?.Detected.CustomAccel == true)
+                {
+                    <p class="field-msg field-msg-bad">W configu jest włączone m_customaccel (akceleracja), więc cm/360 nie będzie stałe.</p>
+                }
+                <p class="setup-metric">DPI @(_dpiText.Length > 0 ? _dpiText : "?") → @SetupMath.Describe(ParseDpi(), ParseDecimal(_sensText), _state?.Detected.MYaw ?? SetupMath.DefaultMYaw)</p>
+                break;
+
+            case SetupSteps.Polling:
+                <div class="setup-options setup-options-row" role="radiogroup" aria-label="Polling rate">
+                    @foreach (var hz in SetupValidator.PollingRates)
+                    {
+                        <button type="button" role="radio" aria-checked="@(_polling == hz ? "true" : "false")" class="setup-option @(_polling == hz ? "is-on" : "")" @onclick="() => { _polling = hz; Touch(); }">
+                            <b>@hz Hz</b>@if (hz == 1000) { <small>najczęściej</small> }
+                        </button>
+                    }
+                </div>
+                break;
+
+            case SetupSteps.Display:
+                <div class="setup-options" role="radiogroup" aria-label="Rozdzielczość">
+                    @foreach (var preset in SetupDisplayPresets.All)
+                    {
+                        <button type="button" role="radio" aria-checked="@(_displayPreset == preset.Name ? "true" : "false")" class="setup-option @(_displayPreset == preset.Name ? "is-on" : "")" @onclick="() => PickDisplay(preset.Name)">
+                            <b>@preset.Label</b><small>monitor @preset.MonitorWidth×@preset.MonitorHeight</small>
+                        </button>
+                    }
+                    <button type="button" role="radio" aria-checked="@(IsCustomDisplay ? "true" : "false")" class="setup-option @(IsCustomDisplay ? "is-on" : "")" @onclick="() => PickDisplay(SetupDisplayPresets.Custom)">
+                        <b>Własna</b><small>wpisz wartości</small>
+                    </button>
+                </div>
+                @if (IsCustomDisplay)
+                {
+                    <div class="setup-custom">
+                        <label>Gra <input class="field" type="number" min="320" @bind="_renderW" @bind:after="Touch" /> × <input class="field" type="number" min="200" @bind="_renderH" @bind:after="Touch" /></label>
+                        <label>Monitor <input class="field" type="number" min="320" @bind="_monitorW" @bind:after="Touch" /> × <input class="field" type="number" min="200" @bind="_monitorH" @bind:after="Touch" /></label>
+                        <label class="setup-check"><input type="checkbox" @bind="_stretched" @bind:after="Touch" /> rozciągnięty</label>
+                    </div>
+                }
+                break;
+
+            case SetupSteps.Steam:
+                @SteamStep()
+                break;
+
+            case SetupSteps.Import:
+                <div class="setup-options" role="radiogroup" aria-label="Tryb importu">
+                    @foreach (var (mode, title, text) in ImportModes)
+                    {
+                        <button type="button" role="radio" aria-checked="@(_importMode == mode ? "true" : "false")" class="setup-option @(_importMode == mode ? "is-on" : "")" @onclick="() => { _importMode = mode; Touch(); }">
+                            <b>@title</b><small>@text</small>
+                        </button>
+                    }
+                </div>
+                <label class="setup-check"><input type="checkbox" @bind="_keepDemo" @bind:after="Touch" /> Zachowuj pliki .dem po imporcie (100–400 MB na mecz)</label>
+                <label class="setup-check"><input type="checkbox" @bind="_anonymize" @bind:after="Touch" /> Anonimizuj innych graczy w bazie</label>
+                break;
+
+            default:
+                <dl class="setup-summary" id="setup-summary">
+                    @foreach (var (k, v) in Summary())
+                    {
+                        <div><dt>@k</dt><dd>@v</dd></div>
+                    }
+                </dl>
+                @if (_finished)
+                {
+                    <p class="notice notice-ok" role="status">Gotowe. Ustawienia są zapisane w aplikacji w zasobniku. <a class="nav-link" href="/blazor">Przejdź do dashboardu →</a></p>
+                }
+                break;
+        }
+
+        @if (_error is not null)
+        {
+            <p class="notice notice-fail" role="alert" id="setup-error">@_error</p>
+        }
+
+        <div class="setup-actions">
+            @if (_index > 0)
+            {
+                <button type="button" class="btn btn-ghost" id="setup-back" @onclick="() => Go(_index - 1)">Wstecz</button>
+            }
+            <span class="setup-spacer"></span>
+            @if (Current.Optional)
+            {
+                <button type="button" class="btn btn-ghost" id="setup-skip" @onclick="() => Go(_index + 1)">Pomiń</button>
+            }
+            <button type="button" class="btn btn-primary setup-next" id="setup-next" disabled="@_busy" @onclick="NextAsync">
+                @(_busy ? "Zapisuję…" : Current.Id == SetupSteps.Done ? "Zakończ" : "Dalej →")
+            </button>
+        </div>
+    </div>
+
+    @if (Current.Help.Count > 0)
+    {
+        <aside class="card setup-help" id="setup-help">
+            <p class="setup-help-title">@(Current.Id == SetupSteps.Import ? "Co oznaczają opcje" : "Gdzie to znaleźć?")</p>
+            @foreach (var help in Current.Help)
+            {
+                <div class="setup-help-item">
+                    <b>@help.Title</b>
+                    <p>@help.Text</p>
+                </div>
+            }
+        </aside>
+    }
+</section>
+
+@code {
+    private static readonly (IngestMode Mode, string Title, string Text)[] ImportModes =
+    [
+        (IngestMode.Auto, "Automatycznie", "Analiza w tle, powiadomienie gdy statystyki są gotowe."),
+        (IngestMode.Notify, "Najpierw zapytaj", "Powiadomienie po meczu, analiza po kliknięciu."),
+        (IngestMode.Off, "Wyłączony", "Nic nie jest pobierane, dema wgrywasz ręcznie."),
+    ];
+
+    private BridgeResult<SetupState>? _load;
+    private SetupState? _state;
+    private string? _loadMessage;
+    private Timer? _timer;
+    private int _index;
+    private bool _dirty;
+    private bool _busy;
+    private bool _finished;
+    private string? _error;
+    private IReadOnlyDictionary<string, string> _fieldErrors = new Dictionary<string, string>();
+
+    // Draft values of the form (filled from the tray app's settings, kept while the user edits).
+    private string _dpiText = "";
+    private string _sensText = "";
+    private string _zoomText = "";
+    private int _polling = 1000;
+    private string _displayPreset = SetupDisplayPresets.Native1920x1080;
+    private int _renderW = 1920, _renderH = 1080, _monitorW = 1920, _monitorH = 1080;
+    private bool _stretched;
+    private IngestMode _importMode = IngestMode.Notify;
+    private bool _keepDemo;
+    private bool _anonymize;
+
+    // Steam step.
+    private SteamProfile? _user;
+    private string _authCode = "";
+    private string _shareCode = "";
+    private string? _steamResult;
+    private bool _steamOk;
+
+    [CascadingParameter] public Task<AuthenticationState>? AuthStateTask { get; set; }
+
+    [SupplyParameterFromQuery(Name = "step")] public string? StepQuery { get; set; }
+
+    private IReadOnlyList<SetupStep> Steps => SetupSteps.For(_state?.ImportAvailable ?? true);
+
+    private SetupStep Current => Steps[Math.Clamp(_index, 0, Steps.Count - 1)];
+
+    private bool LoggerReachable => _load is { Ok: true };
+
+    private bool IsCustomDisplay => SetupDisplayPresets.Find(_displayPreset) is null;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (AuthStateTask is not null)
+        {
+            var claimed = SteamClaims.ToProfile((await AuthStateTask).User);
+            _user = claimed is null ? null : await Profiles.GetAsync(claimed.SteamId);
+        }
+
+        await LoadAsync(force: true);
+        _timer = new Timer(async _ =>
+        {
+            await InvokeAsync(async () =>
+            {
+                if (_busy)
+                {
+                    return;
+                }
+
+                await LoadAsync(force: false);
+                StateHasChanged();
+            });
+        }, null, TimeSpan.FromSeconds(3), TimeSpan.FromSeconds(3));
+    }
+
+    protected override void OnParametersSet()
+    {
+        var wanted = StepQuery ?? FirstOpenStep();
+        var found = Steps.ToList().FindIndex(s => s.Id == wanted);
+        _index = found < 0 ? 0 : found;
+        _error = null;
+        _fieldErrors = new Dictionary<string, string>();
+    }
+
+    private string FirstOpenStep()
+    {
+        if (_state is null || _state.Profile.Completed)
+        {
+            return _state is null ? SetupSteps.Dpi : SetupSteps.Done;
+        }
+
+        return _state.Profile.MouseDpi is null ? SetupSteps.Dpi : _state.Profile.Sensitivity is null ? SetupSteps.Sensitivity : SetupSteps.Polling;
+    }
+
+    private async Task LoadAsync(bool force)
+    {
+        try
+        {
+            _load = await Logger.GetSetupAsync();
+        }
+        catch (Exception)
+        {
+            _load = new BridgeResult<SetupState>(BridgeOutcome.Error, null, "Nie udało się odczytać ustawień.");
+        }
+
+        _loadMessage = _load.Outcome switch
+        {
+            BridgeOutcome.Ok => null,
+            BridgeOutcome.NotRunning => "Aplikacja w zasobniku nie działa.",
+            BridgeOutcome.Unauthorized => "Aplikacja w zasobniku odrzuciła połączenie.",
+            _ => _load.Message
+        };
+
+        if (_load is not { Ok: true, Data: { } fresh })
+        {
+            return;
+        }
+
+        var changed = _state is null || fresh != _state;
+        _state = fresh;
+        // Values changed in the tray (or another tab) replace the form unless the user is in the middle of editing.
+        if (force || (changed && !_dirty))
+        {
+            Fill(fresh);
+        }
+
+        if (force && StepQuery is null)
+        {
+            OnParametersSet();
+        }
+    }
+
+    private void Fill(SetupState state)
+    {
+        var p = state.Profile;
+        _dpiText = p.MouseDpi?.ToString(CultureInfo.InvariantCulture) ?? "";
+        _sensText = Fmt(p.Sensitivity ?? state.Detected.Sensitivity);
+        _zoomText = Fmt(p.ZoomSensitivityRatio ?? state.Detected.ZoomSensitivityRatio ?? 1d);
+        _polling = p.MousePollingHz;
+        _displayPreset = p.DisplayPreset;
+        (_renderW, _renderH, _monitorW, _monitorH, _stretched) = (p.RenderWidth, p.RenderHeight, p.MonitorWidth, p.MonitorHeight, p.Stretched);
+        _importMode = p.ImportMode;
+        _keepDemo = p.KeepDemo;
+        _anonymize = p.AnonymizeOthers;
+        _dirty = false;
+    }
+
+    private void Touch()
+    {
+        _dirty = true;
+        _error = null;
+        _fieldErrors = new Dictionary<string, string>();
+    }
+
+    private void Go(int index)
+    {
+        var target = Steps[Math.Clamp(index, 0, Steps.Count - 1)];
+        _dirty = false;
+        if (_state is not null)
+        {
+            Fill(_state);
+        }
+
+        Nav.NavigateTo("/setup?step=" + target.Id);
+    }
+
+    private SetupProfile? BuildDraft()
+    {
+        var baseProfile = _state?.Profile ?? new SetupProfile();
+        double? zoom = string.IsNullOrWhiteSpace(_zoomText) ? null : ParseDecimal(_zoomText) ?? double.NaN;
+        var draft = baseProfile with
+        {
+            MouseDpi = ParseDpi(),
+            Sensitivity = ParseDecimal(_sensText),
+            ZoomSensitivityRatio = zoom,
+            MousePollingHz = _polling,
+            ImportMode = _importMode,
+            KeepDemo = _keepDemo,
+            AnonymizeOthers = _anonymize,
+        };
+        return IsCustomDisplay
+            ? draft with
+            {
+                DisplayPreset = SetupDisplayPresets.Custom, RenderWidth = _renderW, RenderHeight = _renderH,
+                MonitorWidth = _monitorW, MonitorHeight = _monitorH, Stretched = _stretched
+            }
+            : draft.WithDisplayPreset(_displayPreset);
+    }
+
+    private async Task NextAsync()
+    {
+        _error = null;
+        var step = Current;
+        if (step.Id == SetupSteps.Dpi && _dpiText.Trim().Length > 0 && ParseDpi() is null)
+        {
+            _fieldErrors = new Dictionary<string, string> { [SetupFields.MouseDpi] = "x" };
+            _error = "Wpisz samą liczbę, np. 800.";
+            return;
+        }
+
+        var draft = BuildDraft()!;
+        if (step.Id == SetupSteps.Done)
+        {
+            draft = draft with { Completed = true };
+        }
+
+        _fieldErrors = SetupValidator.Validate(draft, step.Id);
+        if (_fieldErrors.Count > 0)
+        {
+            _error = string.Join(" ", _fieldErrors.Values);
+            return;
+        }
+
+        if (step.Id == SetupSteps.Steam)
+        {
+            Go(_index + 1);
+            return;
+        }
+
+        _busy = true;
+        try
+        {
+            var result = await Logger.SaveSetupAsync(draft, step.Id);
+            switch (result.Outcome)
+            {
+                case BridgeOutcome.Ok when result.Data is { Saved: true } saved:
+                    _state = saved.State ?? _state;
+                    _dirty = false;
+                    if (step.Id == SetupSteps.Done)
+                    {
+                        _finished = true;
+                    }
+                    else
+                    {
+                        Go(_index + 1);
+                    }
+
+                    break;
+                case BridgeOutcome.Ok when result.Data is { } refused:
+                    _fieldErrors = refused.FieldErrors ?? new Dictionary<string, string>();
+                    _error = refused.Message;
+                    break;
+                case BridgeOutcome.Rejected:
+                    _fieldErrors = result.FieldErrors ?? new Dictionary<string, string>();
+                    _error = result.Message;
+                    break;
+                case BridgeOutcome.NotRunning:
+                    _error = $"Nie widzę aplikacji {AppBranding.Name} w zasobniku, a to ona przechowuje ustawienia. Uruchom ją i kliknij Dalej jeszcze raz.";
+                    break;
+                default:
+                    _error = result.Message ?? "Nie udało się zapisać ustawień.";
+                    break;
+            }
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private void PickDpi(int dpi)
+    {
+        _dpiText = dpi.ToString(CultureInfo.InvariantCulture);
+        Touch();
+    }
+
+    private void PickDisplay(string name)
+    {
+        _displayPreset = name;
+        if (SetupDisplayPresets.Find(name) is { } p)
+        {
+            (_renderW, _renderH, _monitorW, _monitorH, _stretched) = (p.RenderWidth, p.RenderHeight, p.MonitorWidth, p.MonitorHeight, p.Stretched);
+        }
+
+        Touch();
+    }
+
+    private void UseDetected()
+    {
+        if (_state?.Detected is { } d)
+        {
+            _sensText = Fmt(d.Sensitivity);
+            _zoomText = Fmt(d.ZoomSensitivityRatio ?? 1d);
+            Touch();
+        }
+    }
+
+    private int? ParseDpi() => int.TryParse(_dpiText.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var v) ? v : null;
+
+    private static double? ParseDecimal(string text) => SetupValidator.TryParseDecimal(text, out var v) ? v : null;
+
+    private static string Fmt(double? v) => v?.ToString("0.###", CultureInfo.InvariantCulture) ?? "";
+
+    private string Bad(string field) => _fieldErrors.ContainsKey(field) ? "field-bad" : "";
+
+    private string DpiMetric()
+    {
+        var sens = _state?.Profile.Sensitivity ?? _state?.Detected.Sensitivity;
+        return sens is null
+            ? "Czułość z CS2 potwierdzisz w następnym kroku."
+            : $"Z czułością {Fmt(sens)} z CS2: {SetupMath.Describe(ParseDpi(), sens, _state?.Detected.MYaw ?? SetupMath.DefaultMYaw)}";
+    }
+
+    private int ProgressPercent() => (int)Math.Round(100d * (_index + 1) / Steps.Count);
+
+    private bool IsDone(SetupStep s)
+    {
+        var p = _state?.Profile;
+        return s.Id switch
+        {
+            SetupSteps.Dpi => p?.MouseDpi is not null,
+            SetupSteps.Sensitivity => p?.Sensitivity is not null,
+            SetupSteps.Steam => _state?.SteamLinked == true,
+            SetupSteps.Done => p?.Completed == true,
+            _ => p?.Completed == true || (_state?.Revision ?? 0) > 0 && Steps.ToList().IndexOf(s) < _index,
+        };
+    }
+
+    private string RailClass(int index) =>
+        (index == _index ? "is-current " : "") + (IsDone(Steps[index]) ? "is-done" : "");
+
+    private string SyncText()
+    {
+        if (!LoggerReachable || _state is null)
+        {
+            return "Aplikacja w zasobniku: brak połączenia";
+        }
+
+        var via = _state.UpdatedVia switch { "tray" => "w aplikacji (tray)", "web" => "na tej stronie", _ => null };
+        var when = _state.UpdatedUtc?.ToLocalTime().ToString("HH:mm", CultureInfo.InvariantCulture);
+        return via is null
+            ? "Połączono z aplikacją w zasobniku. Zmiany widać w obu miejscach."
+            : $"Zsynchronizowano z aplikacją · ostatnia zmiana {via}{(when is null ? "" : ", " + when)}";
+    }
+
+    private IEnumerable<(string, string)> Summary()
+    {
+        var p = BuildDraft() ?? new SetupProfile();
+        yield return ("DPI", p.MouseDpi?.ToString(CultureInfo.InvariantCulture) ?? "—");
+        yield return ("Czułość CS2", p.Sensitivity is null ? "—" : Fmt(p.Sensitivity) + (p.ZoomSensitivityRatio is { } z ? $" (zoom {Fmt(z)})" : ""));
+        yield return ("eDPI · cm/360", SetupMath.Describe(p.MouseDpi, p.Sensitivity, _state?.Detected.MYaw ?? SetupMath.DefaultMYaw));
+        yield return ("Polling rate", $"{p.MousePollingHz} Hz");
+        yield return ("Rozdzielczość", $"{p.RenderWidth}×{p.RenderHeight}{(p.Stretched ? " rozciągnięta" : "")} na {p.MonitorWidth}×{p.MonitorHeight}");
+        if (_state?.ImportAvailable != false)
+        {
+            yield return ("Steam", _state?.SteamLinked == true ? $"połączono ({_state.SteamName ?? _state.SteamId})" : "niepołączone (można później)");
+            yield return ("Import meczów", p.ImportMode switch { IngestMode.Auto => "automatycznie", IngestMode.Off => "wyłączony", _ => "z powiadomieniem" });
+        }
+    }
+
+    // ---- Steam step ----------------------------------------------------------------------------------------------
+
+    private bool SameAccount => _user is not null && _state?.SteamId == _user.SteamId.ToString(CultureInfo.InvariantCulture);
+
+    private void Login() => Nav.NavigateTo("/auth/steam/login?returnUrl=" + Uri.EscapeDataString("/setup?step=steam"), forceLoad: true);
+
+    private RenderFragment SteamStep() => __builder =>
+    {
+        if (_user is null)
+        {
+            <div class="setup-steam">
+                @if (_state?.SteamLinked == true)
+                {
+                    <p class="notice notice-ok">Aplikacja ma już połączone konto @(_state.SteamName ?? _state.SteamId). Zaloguj się, żeby je zmienić, albo kliknij Dalej.</p>
+                }
+                <button type="button" class="btn btn-steam" id="setup-steam-login" @onclick="Login">
+                    <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="8" cy="15" r="3.2" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="16" cy="8.5" r="4.2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M10.6 13.2 13 11" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+                    Zaloguj przez Steam
+                </button>
+                <p class="muted">Otworzy się steamcommunity.com; po zalogowaniu wrócisz do tego kroku.</p>
+            </div>
+        }
+        else
+        {
+            <div class="setup-steam">
+                <p class="setup-account">
+                    <span class="steam-avatar steam-avatar-sm"><span>@(string.IsNullOrWhiteSpace(_user.Name) ? "?" : _user.Name.Trim()[..1].ToUpperInvariant())</span>@if (_user.AvatarUrl is not null) { <img src="@_user.AvatarUrl" alt="" referrerpolicy="no-referrer" onerror="this.remove()" /> }</span>
+                    Zalogowano jako <b>@_user.Name</b>
+                    @if (SameAccount && _state!.SteamLinked)
+                    {
+                        <span class="pill pill-ok">połączone z aplikacją</span>
+                    }
+                </p>
+                @if (!(SameAccount && _state!.SteamLinked))
+                {
+                    <div class="setup-two">
+                        <div>
+                            <label class="field-label" for="authCode">Game Authentication Code</label>
+                            <input id="authCode" class="field" placeholder="@(SameAccount && _state!.HasAuthCode ? "zapisany - zostaw puste" : "AAAA-AAAAA-AAAA")" autocomplete="off" spellcheck="false" maxlength="32" @bind="_authCode" @bind:event="oninput" />
+                            <a class="setup-link" href="@SteamHelpLinks.AuthCodeUrl(SteamHelpLinks.DefaultLanguage)" target="_blank" rel="noopener noreferrer">Pobierz kod na stronie Steam ↗</a>
+                        </div>
+                        <div>
+                            <label class="field-label" for="shareCode">Kod ostatniego meczu</label>
+                            <input id="shareCode" class="field" placeholder="@(SameAccount && _state!.HasShareCode ? "zapisany - zostaw puste" : "CSGO-xxxxx-xxxxx-xxxxx-xxxxx-xxxxx")" autocomplete="off" spellcheck="false" maxlength="48" @bind="_shareCode" @bind:event="oninput" />
+                        </div>
+                    </div>
+                    <button type="button" class="btn" id="setup-steam-save" disabled="@_busy" @onclick="LinkSteamAsync">Połącz z aplikacją</button>
+                }
+                @if (_steamResult is not null)
+                {
+                    <p class="notice @(_steamOk ? "notice-ok" : "notice-fail")" role="status">@_steamResult</p>
+                }
+            </div>
+        }
+    };
+
+    private async Task LinkSteamAsync()
+    {
+        if (_user is null)
+        {
+            return;
+        }
+
+        var sid = _user.SteamId.ToString(CultureInfo.InvariantCulture);
+        var validation = SteamInputValidator.Validate(sid, _authCode, _shareCode,
+            allowEmptyAuthCode: SameAccount && _state!.HasAuthCode, allowEmptyShareCode: SameAccount && _state!.HasShareCode);
+        if (!validation.IsValid)
+        {
+            _steamOk = false;
+            _steamResult = string.Join(" ", validation.Errors.Values);
+            return;
+        }
+
+        _busy = true;
+        try
+        {
+            var result = await Logger.ConfigureAsync(_user.SteamId, validation.AuthCode, validation.ShareCode, _user.Name);
+            (_steamOk, _steamResult) = result.Outcome switch
+            {
+                BridgeOutcome.Ok when result.Data is { Saved: true } s => (s.CheckStatus is "NoNewMatch" or "NewCode", "Połączono. " + s.CheckMessage),
+                BridgeOutcome.Ok when result.Data is { } f => (false, f.CheckMessage),
+                BridgeOutcome.NotRunning => (false, $"Nie widzę aplikacji {AppBranding.Name} w zasobniku. Uruchom ją i spróbuj ponownie."),
+                _ => (false, result.Message ?? "Nie udało się przekazać danych do aplikacji.")
+            };
+            if (_steamOk)
+            {
+                _authCode = _shareCode = "";
+            }
+
+            await LoadAsync(force: false);
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    public void Dispose() => _timer?.Dispose();
+}

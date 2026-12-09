@@ -1,0 +1,99 @@
+/* Setup wizard (/setup). Shares the palette of blazor.css; mirrors the tray wizard (SetupWizardForm). */
+
+.setup-offline { margin: 0 0 14px; }
+
+.setup-shell {
+    display: grid;
+    grid-template-columns: 210px minmax(0, 1fr) minmax(0, 330px);
+    gap: 14px;
+    align-items: start;
+}
+
+.setup-rail { position: sticky; top: 14px; padding: 6px 4px; }
+.setup-rail-title { font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin-bottom: 10px; padding-left: 10px; }
+.setup-rail ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.setup-rail button {
+    display: flex; align-items: center; gap: 10px; width: 100%; padding: 9px 10px; border: 0; border-radius: 12px;
+    background: transparent; color: var(--ink-soft); font: inherit; font-weight: 600; text-align: left; cursor: pointer;
+}
+.setup-rail button:hover { background: var(--card); color: var(--ink); }
+.setup-rail button:focus-visible { outline: 2px solid var(--lime); outline-offset: 1px; }
+.setup-rail-no {
+    display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; flex: none;
+    background: var(--card-3); color: var(--muted); font-size: 11.5px; font-weight: 700;
+}
+.setup-rail li.is-done .setup-rail-no { background: rgba(191, 242, 90, 0.16); color: var(--lime); }
+.setup-rail li.is-current button { background: var(--card); color: var(--ink); }
+.setup-rail li.is-current .setup-rail-no { background: var(--lime); color: #12180d; }
+.setup-sync { margin-top: 16px; padding: 10px; font-size: 11.5px; line-height: 1.45; color: var(--muted); border-top: 1px solid var(--line); }
+
+.setup-main { padding: 26px 30px 22px; }
+.setup-kicker { font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.setup-progress { height: 5px; border-radius: 99px; background: var(--card-3); margin: 10px 0 22px; overflow: hidden; }
+.setup-progress i { display: block; height: 100%; border-radius: inherit; background: var(--lime); transition: width 0.25s ease; }
+.setup-main h1 { font-size: 28px; line-height: 1.15; font-weight: 750; letter-spacing: -0.01em; }
+.setup-lead { margin: 8px 0 22px; color: var(--ink-soft); font-size: 14px; max-width: 620px; }
+
+.setup-inline { display: flex; align-items: center; gap: 10px; }
+.field.setup-big { width: 180px; font-size: 22px; font-weight: 700; padding: 10px 14px; font-variant-numeric: tabular-nums; }
+.setup-unit { color: var(--muted); font-weight: 700; font-size: 15px; }
+.setup-presets { margin-top: 12px; }
+.setup-metric { margin-top: 14px; color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+
+.setup-detected { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin-bottom: 16px; color: var(--ink-soft); }
+.setup-detected b { color: var(--lime); font-size: 16px; }
+.setup-detected-miss { color: #ff8793; }
+.setup-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-bottom: 12px; }
+.setup-two .field.setup-big { width: 100%; }
+
+.setup-options { display: grid; gap: 8px; margin-bottom: 12px; }
+.setup-options-row { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); }
+.setup-option {
+    display: grid; gap: 2px; padding: 12px 14px; border-radius: 14px; border: 1px solid var(--line-strong);
+    background: var(--card-2); color: var(--ink); font: inherit; text-align: left; cursor: pointer;
+}
+.setup-option small { color: var(--muted); font-size: 12px; }
+.setup-option:hover { border-color: rgba(255, 255, 255, 0.28); }
+.setup-option:focus-visible { outline: 2px solid var(--lime); outline-offset: 2px; }
+.setup-option.is-on { border-color: var(--lime); background: rgba(191, 242, 90, 0.08); box-shadow: inset 0 0 0 1px var(--lime); }
+.setup-option.is-on b { color: var(--lime); }
+
+.setup-custom { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; margin: 4px 0 12px; color: var(--ink-soft); }
+.setup-custom .field { width: 92px; display: inline-block; margin: 0 4px; }
+.setup-check { display: flex; align-items: center; gap: 8px; margin: 6px 0; color: var(--ink-soft); cursor: pointer; }
+.setup-check input { accent-color: var(--lime); width: 16px; height: 16px; }
+
+.setup-steam { display: grid; gap: 12px; justify-items: start; }
+.setup-account { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.setup-steam .setup-two { width: 100%; }
+.setup-link { display: inline-block; margin-top: 6px; font-size: 12.5px; color: var(--lime); }
+
+.setup-summary { display: grid; gap: 0; margin: 0; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+.setup-summary div { display: grid; grid-template-columns: 170px 1fr; gap: 12px; padding: 10px 14px; }
+.setup-summary div:nth-child(odd) { background: var(--card-2); }
+.setup-summary dt { color: var(--muted); }
+.setup-summary dd { margin: 0; font-weight: 650; font-variant-numeric: tabular-nums; }
+
+.setup-actions { display: flex; align-items: center; gap: 10px; margin-top: 26px; padding-top: 18px; border-top: 1px solid var(--line); }
+.setup-spacer { flex: 1; }
+.setup-next { min-width: 128px; padding-top: 11px; padding-bottom: 11px; }
+
+.setup-help { padding: 20px 22px; position: sticky; top: 14px; }
+.setup-help-title { font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--lime); margin-bottom: 12px; }
+.setup-help-item + .setup-help-item { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
+.setup-help-item b { display: block; font-size: 13.5px; margin-bottom: 3px; }
+.setup-help-item p { color: var(--muted); font-size: 12.5px; line-height: 1.5; }
+
+@media (max-width: 1100px) {
+    .setup-shell { grid-template-columns: minmax(0, 1fr); }
+    .setup-rail { position: static; }
+    .setup-rail ol { display: flex; flex-wrap: wrap; gap: 6px; }
+    .setup-rail button { width: auto; }
+    .setup-help { position: static; }
+}
+
+@media (max-width: 560px) {
+    .setup-main { padding: 20px 16px; }
+    .setup-two { grid-template-columns: minmax(0, 1fr); }
+    .setup-summary div { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+}
