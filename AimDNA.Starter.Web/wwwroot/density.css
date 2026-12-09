@@ -1,0 +1,106 @@
+/* AimDNA — tryb kompaktowy panelu (body.density-compact, domyślnie włączony; przełącznik w menu
+   użytkownika, wwwroot/density.js). Bez tej klasy: pełny układ.
+   Ładowany po blazor.css / panel.css / cs2.css, więc nadpisuje ich wartości. */
+
+body.density-compact {
+    --d-page-pad: 14px 16px 24px;
+    --d-frame-gap: 12px;
+    --d-grid-gap: 10px;
+    --d-card-pad: 14px 16px;
+    --d-head-gap: 10px;
+    --d-hero-pad: 16px 20px;
+    --d-hero-h1: 24px;
+    --d-kpi-pad: 12px 14px;
+    --d-kpi-value: 28px;
+    --d-cell-pad: 6px 8px;
+    --d-tl-height: 170px;
+    --d-tl-scale: 0.62;
+    --d-map-max: 520px;
+    --d-section-gap: 10px;
+}
+
+/* ---------- układ strony i karty ---------- */
+body.density-compact .app-bg { padding: var(--d-page-pad); }
+body.density-compact .app-frame { gap: var(--d-frame-gap); }
+body.density-compact .grid-main,
+body.density-compact .stack,
+body.density-compact .grid-map > .stack,
+body.density-compact .kpi-grid,
+body.density-compact .profile-chart { gap: var(--d-grid-gap); }
+body.density-compact .card { padding: var(--d-card-pad); }
+body.density-compact .card-head { margin-bottom: var(--d-head-gap); gap: 10px; }
+body.density-compact .card-head h3 { font-size: 15px; }
+
+/* ---------- hero (pasek .hero-bar dashboardu ma własne wymiary w hero-bar.css) ---------- */
+body.density-compact .hero:not(.hero-bar) { padding: var(--d-hero-pad); min-height: 0; border-radius: 22px; }
+body.density-compact .hero:not(.hero-bar) h1 { font-size: var(--d-hero-h1); }
+body.density-compact .lead { margin-top: 4px; }
+body.density-compact .hero:not(.hero-bar) .chips { margin-top: 8px; gap: 6px; }
+
+/* ---------- KPI ---------- */
+body.density-compact .kpi { padding: var(--d-kpi-pad); gap: 6px; }
+body.density-compact .kpi-value { font-size: var(--d-kpi-value); }
+body.density-compact .kpi-icon { width: 26px; height: 26px; }
+body.density-compact .kpi-meter { height: 3px; }
+
+/* ---------- tabele ---------- */
+body.density-compact .data-table td { padding: var(--d-cell-pad); }
+body.density-compact .data-table th { padding: 6px 8px; }
+
+/* ---------- profil 5 wymiarów ---------- */
+body.density-compact .dim-card { padding: 8px 10px; gap: 4px; border-radius: 12px; }
+body.density-compact .dim-score { font-size: 18px; }
+
+/* ---------- mapa, oś czasu, ekonomia ---------- */
+body.density-compact .hm-stage { max-width: var(--d-map-max); }
+body.density-compact .tl { padding-top: 12px; }
+body.density-compact .tl-plot { height: var(--d-tl-height); }
+/* Wysokości torów zdarzeń (LaneHeight, do 182 px) skalujemy, żeby zmieściły się w niższej osi. */
+body.density-compact .ev { height: calc(var(--h) * var(--d-tl-scale) + 14px); }
+body.density-compact .ev-line { height: calc(var(--h) * var(--d-tl-scale)); }
+body.density-compact .round-sum { gap: 6px 16px; padding: 8px 12px; border-radius: 12px; }
+body.density-compact .flash-eff,
+body.density-compact .eco-track { margin-top: var(--d-section-gap); }
+body.density-compact .eco-track { padding-top: 10px; }
+
+/* ---------- opisy kart: w trybie kompaktowym tylko w tooltipie „i” (CardHead) ---------- */
+.card-head-title { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; min-width: 0; }
+.card-head-title > h3, .card-head-title > h4 { margin: 0; }
+.card-head-info { display: none; }
+body.density-compact .card-head-info { display: inline-flex; }
+body.density-compact .card-head .card-desc { display: none; }
+
+/* ---------- przełącznik w menu użytkownika ---------- */
+.density-toggle { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.density-toggle .density-switch {
+    position: relative; flex: none; width: 30px; height: 17px; border-radius: 999px;
+    background: var(--card-3); border: 1px solid var(--line-strong); transition: background 0.15s;
+}
+.density-toggle .density-switch::after {
+    content: ""; position: absolute; top: 2px; left: 2px; width: 11px; height: 11px; border-radius: 50%;
+    background: var(--muted); transition: transform 0.15s, background 0.15s;
+}
+body.density-compact .density-toggle .density-switch { background: rgba(191, 242, 90, 0.18); border-color: var(--lime); }
+body.density-compact .density-toggle .density-switch::after { transform: translateX(13px); background: var(--lime); }
+.density-toggle .density-state::after { content: "pełny"; color: var(--muted); font-size: 11.5px; }
+body.density-compact .density-toggle .density-state::after { content: "włączony"; color: var(--lime); }
+
+/* ---------- wspólne: Pokaż więcej / Disclosure (strony Mecze, Cele, Raport) ---------- */
+.show-more-btn {
+    margin-top: 8px; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--line-strong);
+    background: transparent; color: var(--ink-soft); font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer;
+}
+.show-more-btn:hover { color: var(--ink); border-color: var(--lime); }
+.disclosure { border: 1px solid var(--line); border-radius: 14px; background: var(--card-2); }
+.disclosure > summary {
+    display: flex; align-items: center; gap: 8px; padding: 10px 14px; cursor: pointer; list-style: none;
+    font-weight: 600; color: var(--ink-soft);
+}
+.disclosure > summary::-webkit-details-marker { display: none; }
+.disclosure > summary::before { content: "▸"; color: var(--muted); transition: transform 0.15s; }
+.disclosure[open] > summary::before { transform: rotate(90deg); }
+.disclosure > summary:hover { color: var(--ink); }
+.disclosure > summary .disclosure-meta { margin-left: auto; color: var(--muted); font-size: 12px; font-weight: 500; }
+.disclosure-body { padding: 0 14px 12px; }
+body.density-compact .disclosure > summary { padding: 8px 12px; }
+body.density-compact .disclosure-body { padding: 0 12px 10px; }

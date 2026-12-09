@@ -1,0 +1,39 @@
+@using AimDNA.Ingest
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="dark" />
+    <base href="/" />
+    <link rel="stylesheet" href="/blazor.css" />
+    <link rel="stylesheet" href="/icons/icons.css" />
+    <link rel="stylesheet" href="/panel.css" />
+    <link rel="stylesheet" href="/setup.css" />
+    <link rel="stylesheet" href="/panel-ux.css" />
+    <link rel="stylesheet" href="/fonts/fonts.css" />
+    <link rel="stylesheet" href="/cs2.css" />
+    <link rel="stylesheet" href="/cs2live.css" />
+    <link rel="stylesheet" href="/hero-bar.css" />
+    <link rel="stylesheet" href="/pages.css" />
+    <link rel="stylesheet" href="/density.css" />
+    <link rel="stylesheet" href="/overview.css" />
+    <title>@AppBranding.Name · Dashboard</title>
+    <HeadOutlet @rendermode="InteractiveServer" />
+</head>
+<body>
+    @* Tryb kompaktowy ustawiany przed pierwszym malowaniem (bez mignięcia); dalej obsługuje go density.js. *@
+    <script>try{if(localStorage.getItem("aimdna.density")!=="full")document.body.classList.add("density-compact")}catch(e){document.body.classList.add("density-compact")}</script>
+    <Routes @rendermode="InteractiveServer" />
+    <script src="_framework/blazor.web.js"></script>
+    <script src="dash.js" defer></script>
+    <script src="audio.js" defer></script>
+    <script src="replay.js" defer></script>
+    <script src="export.js" defer></script>
+    <script src="panel-ux.js" defer></script>
+    <script src="density.js" defer></script>
+    <script src="cs2fx.js" defer></script>
+    <script src="cs2live.js" defer></script>
+    <script src="hero-bar.js" defer></script>
+</body>
+</html>

@@ -1,0 +1,24 @@
+@using AimDNA.Ingest
+
+<header class="topbar">
+    <div class="brand">
+        <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>
+        <span class="brand-name">@AppBranding.Name</span>
+    </div>
+    <div class="topbar-right">
+        <a class="nav-link @Active("dashboard")" href="/blazor">Dashboard</a>
+        <a class="nav-link @Active("matches")" href="/matches">Mecze</a>
+        <a class="nav-link @Active("goals")" href="/cele">Cele</a>
+        <a class="nav-link @Active("weekly")" href="/raport">Raport tygodnia</a>
+        <a class="nav-link @Active("setup")" href="/setup">Ustawienia</a>
+        <MusicKitControl />
+        <VolumeControl />
+        <UserMenu />
+    </div>
+</header>
+
+@code {
+    [Parameter] public string? Current { get; set; }
+
+    private string Active(string page) => Current == page ? "nav-link-active" : "";
+}

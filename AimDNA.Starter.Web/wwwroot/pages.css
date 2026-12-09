@@ -1,0 +1,186 @@
+/* AimDNA — style stron /cele, /raport i planu tygodnia (przeniesione z bloków <style> w .razor,
+   żeby działały w nich tokeny gęstości) oraz wspólne elementy stron: zakładki, modal, stronicowanie. */
+
+/* ---------- /cele (TrainingGoals.razor, GoalCard.razor) ---------- */
+.goal-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 1rem; }
+.goal-card { border: 1px solid rgba(255,255,255,0.08); border-radius: 12px; padding: 0.9rem 1rem; }
+.goal-card h4 { margin: 0 0 0.25rem; }
+.goal-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.goal-dots { display: flex; gap: 6px; margin: 0.6rem 0 0.4rem; }
+.goal-dot { width: 22px; height: 22px; border-radius: 6px; background: rgba(255,255,255,0.08); display: grid; place-items: center; font-size: 0.7rem; }
+.goal-dot.ok { background: rgba(120, 220, 120, 0.55); }
+.goal-dot.miss { background: rgba(240, 110, 90, 0.45); }
+.bench-bar { position: relative; height: 10px; border-radius: 5px; background: rgba(255,255,255,0.08); min-width: 140px; }
+.bench-tick { position: absolute; top: -3px; width: 2px; height: 16px; background: rgba(255,255,255,0.45); }
+.bench-tick.pro { background: rgba(190, 150, 255, 0.8); }
+.bench-me { position: absolute; top: -4px; width: 10px; height: 18px; margin-left: -5px; border-radius: 3px; background: #c8f560; }
+.est { font-size: 0.72rem; opacity: 0.7; }
+.bench-verdict { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 2px 0; min-width: 190px; }
+.bench-verdict .chip { white-space: nowrap; line-height: 1.3; }
+.tier-btn { display: inline-flex; align-items: center; gap: 6px; }
+.tier-head { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.tier-icon { flex: none; display: block; }
+.tier-select { display: inline-flex; gap: 0.4rem; flex-wrap: wrap; }
+
+/* ---------- /cele — plan tygodnia (WeekPlan.razor) ---------- */
+.wp-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; }
+.wp-day { display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 14px; background: rgba(255,255,255,0.025); border: 1px solid rgba(255,255,255,0.06); border-top: 3px solid var(--wp-c); }
+.wp-day-head { display: flex; align-items: center; gap: 10px; }
+.wp-day-num { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; font-weight: 700; color: #111; background: var(--wp-c); flex: none; }
+.wp-day-title { line-height: 1.2; }
+.wp-day-title small { display: block; opacity: 0.6; font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.05em; }
+.wp-day-title strong { font-size: 0.9rem; }
+.wp-time { display: flex; align-items: center; gap: 8px; font-size: 0.75rem; opacity: 0.8; }
+.wp-time-bar { flex: 1; height: 6px; border-radius: 3px; background: rgba(255,255,255,0.07); overflow: hidden; display: flex; }
+.wp-time-bar span { height: 100%; background: var(--wp-c); }
+.wp-section { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.06em; opacity: 0.55; margin-top: 4px; }
+.wp-drill { display: block; padding: 7px 10px; border-radius: 10px; background: rgba(255,255,255,0.04); border-left: 3px solid var(--wp-c); }
+.wp-drill summary { list-style: none; cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 0.85rem; font-weight: 600; }
+.wp-drill summary::-webkit-details-marker { display: none; }
+.wp-drill p { margin: 6px 0 0; font-size: 0.78rem; opacity: 0.7; line-height: 1.35; }
+.wp-min { flex: none; font-size: 0.7rem; font-weight: 600; padding: 2px 7px; border-radius: 999px; background: rgba(255,255,255,0.08); }
+.wp-drill-main { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; min-width: 0; }
+.wp-map { font-size: 0.7rem; font-weight: 600; line-height: 1.2; text-decoration: none; color: var(--wp-c); opacity: 0.85; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.wp-map:hover { opacity: 1; text-decoration: underline; }
+.wp-map-steam { display: inline-block; margin-top: 6px; font-size: 0.72rem; opacity: 0.6; color: inherit; }
+.wp-map-steam:hover { opacity: 1; }
+.wp-drill.match { background: transparent; border: 1px dashed rgba(255,255,255,0.14); border-left: 3px solid var(--wp-c); }
+
+/* ---------- /raport (WeeklyReportPage.razor) ---------- */
+.wr { display: grid; gap: 12px; }
+.wr .card { padding: 14px 16px; }
+.wr .card-head { margin-bottom: 8px; }
+.wr-nav { display: flex; gap: 6px; flex-wrap: wrap; }
+.wr-top { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr) minmax(0, 1fr); gap: 12px; align-items: start; }
+.wr-mid { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(260px, 1fr); gap: 12px; align-items: start; }
+.wr-side { display: grid; gap: 12px; align-content: start; }
+@media (max-width: 1100px) { .wr-top, .wr-mid { grid-template-columns: minmax(0, 1fr); } }
+.wr-headlines { margin: 0; padding-left: 1rem; display: grid; gap: 4px; font-size: 13px; }
+.wr-match { display: grid; gap: 6px; align-content: start; }
+.wr-match h4 { margin: 0; font-size: 14px; display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+.wr-match .big { font-size: 26px; font-weight: 700; letter-spacing: -0.02em; }
+.wr-match.best { border-color: rgba(191, 242, 90, 0.35); }
+.wr-match.worst { border-color: rgba(255, 93, 108, 0.3); }
+.wr-match ul { margin: 0; padding-left: 1rem; color: var(--muted); font-size: 12.5px; }
+.wr .data-table td { padding: 5px 8px; }
+.wr .data-table th { padding-top: 4px; padding-bottom: 6px; }
+.wr-hint { color: var(--muted); font-size: 11px; margin-left: 4px; cursor: help; }
+.wr-delta { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.wr-better { color: var(--lime); }
+.wr-worse { color: var(--red); }
+.wr-stable { color: var(--muted); }
+.wr-spark { display: block; }
+.wr-weeks { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 6px; align-items: end; height: 140px; }
+.wr-week { display: flex; flex-direction: column; align-items: center; gap: 3px; height: 100%; justify-content: flex-end; font-size: 11px; color: var(--muted); text-decoration: none; }
+.wr-week i { display: block; width: 100%; max-width: 30px; border-radius: 5px 5px 2px 2px; background: rgba(255,255,255,0.12); min-height: 3px; }
+.wr-week.cur i { background: var(--lime); }
+.wr-week b { color: var(--ink); font-weight: 600; font-size: 11.5px; }
+.wr-arch { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.wr-goals { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 0 18px; }
+.wr-goal { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 10px; padding: 7px 0; border-top: 1px solid rgba(255,255,255,0.06); align-items: center; }
+.wr-goal strong { font-size: 13px; }
+.wr-goal .muted { grid-column: 1 / -1; font-size: 12px; }
+.wr-dots { display: inline-flex; gap: 3px; vertical-align: middle; margin-right: 4px; }
+.wr-dots i { width: 10px; height: 10px; border-radius: 3px; background: rgba(255,255,255,0.08); display: inline-block; }
+.wr-dots i.ok { background: rgba(120, 220, 120, 0.6); }
+.wr-dots i.miss { background: rgba(240, 110, 90, 0.5); }
+
+/* ---------- wspólne: zakładki (Panel/Tabs.razor), wygląd jak pasek zakładek dashboardu ---------- */
+.tabs {
+    position: sticky; top: 8px; z-index: 40; display: flex; padding: 6px; border-radius: 999px;
+    border: 1px solid var(--line); background: rgba(13, 20, 16, 0.96); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
+}
+.tabs-row { display: flex; flex: 1 1 auto; min-width: 0; gap: 4px; overflow-x: auto; scrollbar-width: none; }
+.tabs-row::-webkit-scrollbar { display: none; }
+.tab {
+    flex: none; padding: 6px 14px; border-radius: 999px; border: 0; background: transparent; color: var(--ink-soft);
+    font: inherit; font-size: 12.5px; font-weight: 600; white-space: nowrap; cursor: pointer; transition: background 0.15s, color 0.15s;
+}
+.tab:hover { color: var(--ink); background: rgba(255, 255, 255, 0.06); }
+.tab.is-active { color: #12180d; background: var(--lime); }
+.tab:focus-visible { outline: 2px solid var(--lime); outline-offset: 1px; }
+@media (min-width: 900px) {
+    .tabs:not(.tabs-sub) .tabs-row { overflow-x: visible; }
+    .tabs:not(.tabs-sub) .tab { flex: 1 1 0; min-width: 0; text-align: center; }
+}
+/* Podzakładki w karcie: bez przyklejania i cienia, dopasowane do treści. */
+.tabs.tabs-sub { position: static; width: fit-content; max-width: 100%; padding: 4px; box-shadow: none; background: var(--card-2); }
+.tabs.tabs-sub .tab { padding: 5px 12px; font-size: 12px; }
+
+/* ---------- wspólne: nagłówek strony (Panel/PageHeader.razor) ---------- */
+.page-header { display: flex; align-items: center; justify-content: space-between; gap: 10px 16px; flex-wrap: wrap; }
+.page-header .page-header-main { min-width: 0; }
+.page-header .page-header-title { display: flex; align-items: center; gap: 8px; }
+.page-header h1 { margin: 0; }
+.page-header .chips { margin-top: 8px; }
+.page-header-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+/* /raport: ocena tygodnia i nagłówek w jednym pasku (CaseReveal zostaje jako wrapper). */
+.wr-headbar { display: flex; align-items: stretch; gap: 12px; }
+.wr-headbar > .case { margin: 0; flex: none; }
+.wr-headbar > .case .case-result { height: 100%; flex-direction: column; justify-content: center; align-items: flex-start; gap: 2px; padding: 8px 16px; }
+.wr-headbar > .case .case-result strong { font-size: 30px; }
+.wr-headbar > .case-content { flex: 1 1 auto; min-width: 0; }
+.wr-headbar > .case-content > .page-header { height: 100%; }
+/* W trakcie animacji taśma potrzebuje całej szerokości. */
+.wr-headbar:has(> .case.is-armed:not(.is-done)) { flex-direction: column; }
+@media (max-width: 760px) { .wr-headbar { flex-direction: column; } }
+.wr-weeks-few { display: flex; flex-wrap: wrap; gap: 8px; }
+.wr-week-num {
+    display: grid; gap: 1px; padding: 8px 12px; border-radius: 12px; background: var(--card-2); border: 1px solid var(--line);
+    color: var(--ink); text-decoration: none; min-width: 90px;
+}
+.wr-week-num small, .wr-week-num span { color: var(--muted); font-size: 11.5px; }
+.wr-week-num b { font-size: 22px; line-height: 1.1; }
+.wr-week-num.cur { border-color: rgba(191, 242, 90, 0.45); }
+.wr-week-num.cur b { color: var(--lime); }
+
+.goals-more { margin-top: 12px; }
+.goals-more .goal-grid { padding-top: 4px; }
+.bench-disclaimer { display: flex; align-items: center; gap: 6px; margin: 0 0 8px; }
+
+/* ---------- /matches: nagłówek, modal wgrywania, historia, stronicowanie ---------- */
+.modal-backdrop { position: fixed; inset: 0; z-index: 900; background: rgba(4, 8, 6, 0.72); backdrop-filter: blur(2px); }
+.modal {
+    position: fixed; z-index: 901; left: 50%; top: 8vh; transform: translateX(-50%);
+    width: min(640px, calc(100vw - 32px)); max-height: 84vh; overflow: auto;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+}
+.modal-close { flex: none; }
+.modal-help { margin: 0 0 12px; padding-left: 1.1rem; display: grid; gap: 4px; }
+.job-history { margin-top: 10px; }
+.pager { display: flex; align-items: center; justify-content: center; gap: 12px; margin-top: 12px; }
+
+/* ---------- /matches: gęsta tabela „Wcześniejsze mecze” (wiersz ok. 44 px, bez ramki wokół wiersza) ---------- */
+#match-list .match-table { gap: 0; margin-top: 4px; }
+#match-list .match-row.match-row-v2 {
+    min-height: 44px; padding: 6px 12px; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: transparent;
+    /* minmax(0, …): kolumny nie rosną od treści (ikonka kopiowania share code), więc wiersze trzymają linię. */
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.05fr) minmax(0, 1.1fr) minmax(0, 0.55fr) minmax(0, 1.1fr) minmax(0, 1.3fr) minmax(0, 1.6fr) minmax(0, 0.6fr);
+}
+@media (max-width: 980px) {
+    #match-list .match-row.match-row-v2 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+#match-list .match-row.match-row-v2.match-head { min-height: 0; padding-top: 2px; padding-bottom: 6px; border-bottom-color: var(--line-strong); }
+#match-list .match-row.match-row-v2:last-child { border-bottom: 0; }
+#match-list .match-link:hover { background: rgba(255, 255, 255, 0.035); border-color: var(--line); transform: none; }
+#match-list .match-when { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+#match-list .match-share { margin-top: 0; }
+#match-list .match-share code { display: none; }
+#match-list .match-map-ico { width: 24px; height: 24px; border-radius: 6px; }
+#match-list .match-overall { font-size: 15px; }
+#match-list .chip { padding-top: 2px; padding-bottom: 2px; min-height: 0; }
+
+/* Kafelki ostatnich meczów rozciągnięte na całą szerokość rzędu. */
+.match-tiles { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+
+/* Kolejka importu: jedno zadanie w jednym wierszu (opis etapu w dymku statusu i kroków). */
+.match-row-job.job-row { grid-template-columns: auto minmax(0, 1.2fr) minmax(220px, 2fr) auto auto; row-gap: 6px; padding: 8px 12px; }
+.match-row-job.job-row .job-progress { grid-column: auto; gap: 4px; }
+.match-row-job.job-row .job-step { gap: 0; }
+.match-row-job.job-row .job-step-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+.match-row-job.job-row .job-note { grid-column: 1 / -1; font-size: 12px; }
+@media (max-width: 980px) {
+    .match-row-job.job-row { grid-template-columns: 1fr auto; }
+    .match-row-job.job-row .job-progress { grid-column: 1 / -1; }
+}

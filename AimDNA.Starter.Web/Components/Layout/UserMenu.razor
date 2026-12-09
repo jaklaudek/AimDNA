@@ -1,0 +1,58 @@
+@using System.Globalization
+@using Microsoft.AspNetCore.Components.Forms
+@using AimDNA.Ingest
+@inject SteamProfileService Profiles
+
+@if (_user is null)
+{
+    <a class="nav-link" id="connect-steam" href="/onboarding">Połącz Steam</a>
+}
+else
+{
+    <details class="user-menu" id="user-menu">
+        <summary class="user-menu-button" title="@_user.Name">
+            <span class="steam-avatar steam-avatar-sm">
+                <span>@Initial(_user.Name)</span>
+                @if (_user.AvatarUrl is not null)
+                {
+                    <img src="@_user.AvatarUrl" alt="" referrerpolicy="no-referrer" onerror="this.remove()" />
+                }
+            </span>
+            <span class="steam-user-name" id="user-name">@_user.Name</span>
+            <span class="user-menu-caret" aria-hidden="true">▾</span>
+        </summary>
+        <div class="user-menu-panel">
+            <div class="user-menu-id">SteamID64 <b>@_user.SteamId.ToString(CultureInfo.InvariantCulture)</b></div>
+            @if (_user.ProfileUrl is not null)
+            {
+                <a class="user-menu-item" href="@_user.ProfileUrl" target="_blank" rel="noopener noreferrer">Profil Steam ↗</a>
+            }
+            <a class="user-menu-item" href="/onboarding">Połączenie z aplikacją</a>
+            @* Obsługa w wwwroot/density.js (delegacja kliknięć), stan z klasy body.density-compact. *@
+            <button type="button" class="user-menu-item density-toggle" id="density-toggle" data-density-toggle
+                    title="Mniejsze odstępy i opisy kart w ikonkach „i”. Wyłącz, aby wrócić do pełnego widoku (np. do zrzutów ekranu).">
+                <span>Tryb kompaktowy <span class="density-state"></span></span>
+                <span class="density-switch" aria-hidden="true"></span>
+            </button>
+            <form method="post" action="/auth/logout">
+                <AntiforgeryToken />
+                <button type="submit" class="user-menu-item user-menu-logout" id="logout">Wyloguj</button>
+            </form>
+        </div>
+    </details>
+}
+
+@code {
+    private SteamProfile? _user;
+
+    [CascadingParameter] public Task<AuthenticationState>? AuthStateTask { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        var claimed = AuthStateTask is null ? null : SteamClaims.ToProfile((await AuthStateTask).User);
+        _user = claimed is null ? null : await Profiles.GetAsync(claimed.SteamId);
+    }
+
+    private static string Initial(string name) =>
+        string.IsNullOrWhiteSpace(name) ? "?" : char.ToUpperInvariant(name.Trim()[0]).ToString();
+}
