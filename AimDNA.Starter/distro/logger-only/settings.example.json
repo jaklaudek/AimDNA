@@ -1,0 +1,12 @@
+{
+  "LogsDirectory": "C:\\AimDNA\\logs",
+  "LocalPlayerSteamId": null,
+  "MousePollingHz": 1000,
+  "MouseDpi": null,
+  "MouseCaptureMode": "RawInputUnthrottled",
+  "Display": {
+    "Width": 1920,
+    "Height": 1080,
+    "AspectRatioLabel": "16:9"
+  }
+}
