@@ -1,0 +1,51 @@
+@* Karta jednego celu treningowego (strona /cele). *@
+
+<article class="goal-card @(Progress.Status == GoalStatus.Achieved ? "goal-achieved" : "")"
+         data-sfx="@(Progress.Status == GoalStatus.Achieved ? "success" : null)"
+         data-sfx-key="@($"goal-{Progress.Goal.Id}-{Progress.MatchesMet}")">
+    <h4>@Progress.Goal.Title</h4>
+    <div class="muted">@Progress.Goal.Describe()</div>
+    <div class="goal-dots" aria-label="Ostatnie mecze">
+        @foreach (var point in Progress.Window)
+        {
+            <span class="goal-dot @(point.Met ? "ok" : "miss")" title="@Title(point)">@(point.Met ? "✓" : "✗")</span>
+        }
+        @for (var i = 0; i < Progress.EmptySlots; i++)
+        {
+            <span class="goal-dot" title="brak meczu z tą metryką">·</span>
+        }
+    </div>
+    <div class="goal-chips">
+        <span class="chip @StatusClass">@StatusText</span>
+        @if (Progress.WindowAverage is { } avg)
+        {
+            <span class="chip chip-muted">średnio @MetricFormat.Format(Progress.Goal.MetricId, avg)</span>
+        }
+        <span class="chip chip-muted">trend: @Progress.TrendLabel</span>
+    </div>
+    @if (Progress.Goal.Note is { } note)
+    {
+        <p class="muted est" style="margin:0.4rem 0 0">@note</p>
+    }
+</article>
+
+@code {
+    [Parameter, EditorRequired] public TrainingGoalProgress Progress { get; set; } = default!;
+
+    private string StatusClass => Progress.Status switch
+    {
+        GoalStatus.Achieved => "chip-ok",
+        GoalStatus.InProgress => "chip-mode",
+        _ => "chip-muted",
+    };
+
+    private string StatusText => Progress.Status switch
+    {
+        GoalStatus.Achieved => $"osiągnięty ({Progress.MatchesMet}/{Progress.Goal.WindowMatches})",
+        GoalStatus.InProgress => $"{Progress.MatchesMet}/{Progress.Goal.RequiredMatches} · min. {Progress.MatchesToGo} udanych meczów do celu",
+        _ => "brak danych",
+    };
+
+    private string Title(GoalMatchPoint p) =>
+        $"{p.PlayedUtc?.ToLocalTime().ToString("yyyy-MM-dd") ?? "bez daty"}: {MetricFormat.Format(Progress.Goal.MetricId, p.Value)}";
+}

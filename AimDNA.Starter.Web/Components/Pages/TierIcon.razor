@@ -1,0 +1,10 @@
+@* Ikona poziomu (FACEIT 5/8/10 albo pro) — pliki w wwwroot/levels. *@
+@if (!string.IsNullOrEmpty(Tier.IconUrl))
+{
+    <img class="tier-icon" src="@Tier.IconUrl" width="@Size" height="@Size" alt="" title="@Tier.Label" />
+}
+
+@code {
+    [Parameter, EditorRequired] public SkillTier Tier { get; set; } = default!;
+    [Parameter] public int Size { get; set; } = 20;
+}

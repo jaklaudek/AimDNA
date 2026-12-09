@@ -1,0 +1,200 @@
+@page "/cele"
+@using System.Globalization
+@inject TrainingGoalsService Goals
+
+<PageTitle>Cele treningowe · AimDNA</PageTitle>
+
+<AppHeader Current="goals" />
+
+<PageHeader Title="Cele treningowe" Info="Mierzalne cele z rekomendacji, plan na tydzień i porównanie Twoich średnich z progami FACEIT 5 / 8 / 10 oraz pro.">
+    <Chips>
+        <span class="chip chip-map">@_vm?.TotalMatches meczów w historii</span>
+        <span class="chip chip-muted">średnie z ostatnich @_vm?.RecentMatches</span>
+    </Chips>
+</PageHeader>
+
+@if (_vm is null || _vm.TotalMatches == 0)
+{
+    <section class="card">
+        <p class="muted">Brak meczów. Wgraj mecz na stronie <a href="/matches">Mecze</a> — cele i porównanie pojawią się po pierwszej analizie.</p>
+    </section>
+}
+else
+{
+    <Tabs Items="GoalTabs" @bind-Active="_tab" Label="Sekcje celów" />
+
+    @if (_tab == "cele")
+    {
+    <section class="card" aria-label="Aktywne cele">
+        <CardHead Title="Twoje cele na teraz" Info="Wybrane z problemów, które powtarzają się w ostatnich meczach. Cel jest zaliczony, gdy próg spełnisz w wymaganej liczbie z ostatnich meczów." />
+        @if (_vm.Plan.Goals.Count == 0)
+        {
+            <p class="muted">Żaden cel powiązany z rekomendacjami nie jest otwarty — wszystkie osiągnięte albo brak danych. Zobacz pozostałe cele niżej.</p>
+        }
+        else
+        {
+            <div class="goal-grid">
+                @foreach (var p in _vm.Plan.Goals)
+                {
+                    <GoalCard Progress="p" />
+                }
+            </div>
+        }
+        @{
+            var activeIds = _vm.Plan.Goals.Select(g => g.Goal.Id).ToHashSet();
+            var otherGoals = _vm.AllGoals.Where(g => !activeIds.Contains(g.Goal.Id)).ToList();
+        }
+        @if (otherGoals.Count > 0)
+        {
+            <Disclosure Title="Pozostałe cele z katalogu" Meta="@($"{otherGoals.Count} · także te, których rekomendacje teraz nie wskazują")" Class="goals-more" Open="@(_vm.Plan.Goals.Count == 0)">
+                <div class="goal-grid">
+                    @foreach (var p in otherGoals)
+                    {
+                        <GoalCard Progress="p" />
+                    }
+                </div>
+            </Disclosure>
+        }
+    </section>
+    }
+
+    @if (_tab == "plan")
+    {
+    if (_vm.Plan.Days.Count == 0)
+    {
+        <section class="card"><p class="muted">Brak planu na ten tydzień — plan powstaje z otwartych celów.</p></section>
+    }
+    else
+    {
+        <section class="card" aria-label="Plan tygodnia">
+            <CardHead Title="Plan na tydzień" Info="@($"{_vm.Plan.Days.Count} dni treningowych przed meczami. Główny cel rotuje co dzień, pozostałe dostają krótkie powtórki. Kliknij ćwiczenie, żeby zobaczyć opis i link do mapy treningowej w Steam Workshop.")" />
+            <WeekPlan Plan="_vm.Plan" />
+        </section>
+    }
+    }
+
+    @if (_tab == "porownanie")
+    {
+    <section class="card" aria-label="Porównanie z poziomami">
+        <CardHead Title="Porównanie z poziomami FACEIT i pro" Info="@($"Średnie z ostatnich {_vm.RecentMatches} meczów. Wiersze posortowane od największego odstawania od wybranego poziomu.")">
+            <div class="tier-select">
+                @foreach (var t in SkillBenchmarks.Tiers)
+                {
+                    <button class="btn btn-sm tier-btn @(t.Id == _tier ? "btn-primary" : "btn-ghost")" @onclick="() => SetTier(t.Id)"><TierIcon Tier="t" Size="18" />@t.Label</button>
+                }
+            </div>
+        </CardHead>
+        <p class="muted bench-disclaimer">
+            <strong>Wartości referencyjne są szacunkowe</strong> (≈).
+            <MetricInfo Title="Skąd są progi">
+                Zmierzone dane publiczne są tylko dla FACEIT 10 (ADR, HS %, K/D, kille/rundę — MetaBot, XII 2026).
+                Pozostałe progi to szacunki oznaczone „≈”; RT, counter-strafe i celownik ≤ 5° to metryki AimDNA i nie mają publicznych odpowiedników per poziom.
+                Ikony poziomów: Repeek / FACEIT Enhancer (GPL-3.0), FACEIT jest znakiem towarowym FACEIT Ltd.
+            </MetricInfo>
+        </p>
+        <div class="drag-scroll">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Metryka</th>
+                        <th>Ty</th>
+                        @foreach (var t in SkillBenchmarks.Tiers)
+                        {
+                            <th><span class="tier-head"><TierIcon Tier="t" Size="22" />@t.Label</span></th>
+                        }
+                        <th>Skala</th>
+                        <th>Ocena</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var c in _vm.Benchmarks)
+                    {
+                        <tr>
+                            <td>@c.Metric.Label@if (c.Metric.Note is not null) { <MetricInfo Text="@c.Metric.Note" Title="@c.Metric.Label" /> }<br /><span class="est" title="@c.Metric.Source">źródło: @ShortSource(c.Metric)</span></td>
+                            <td><strong>@MetricFormat.Format(c.Metric.MetricId, c.PlayerValue)</strong></td>
+                            @foreach (var t in SkillBenchmarks.Tiers)
+                            {
+                                var b = c.Metric.ForTier(t.Id);
+                                <td>@(b is null ? "—" : (b.IsEstimate ? "≈ " : "") + MetricFormat.Format(c.Metric.MetricId, b.Value))</td>
+                            }
+                            <td>@BenchScale(c)</td>
+                            <td>
+                                <div class="bench-verdict">
+                                    <span class="tier-head">
+                                        @if (c.ReachedTier is not null)
+                                        {
+                                            <TierIcon Tier="c.ReachedTier" Size="20" />
+                                        }
+                                        <span class="chip @(c.GapToTarget is >= 0 ? "chip-ok" : c.RelativeGapToTarget is < -0.10 ? "chip-fail" : "chip-muted")">@c.Verdict</span>
+                                    </span>
+                                    @if (c.NextTier is not null && c.NextTierValue is { } nv)
+                                    {
+                                        <span class="est">do @c.NextTier.Label: @MetricFormat.Format(c.Metric.MetricId, nv)</span>
+                                    }
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </section>
+    }
+}
+
+@code {
+    private static readonly IReadOnlyList<(string Id, string Label)> GoalTabs = new (string, string)[]
+    {
+        ("cele", "Cele"),
+        ("plan", "Plan tygodnia"),
+        ("porownanie", "Porównanie z FACEIT / pro"),
+    };
+
+    /// <summary>Aktywna zakładka; ?zakladka=plan albo ?zakladka=porownanie otwiera ją od razu.</summary>
+    [SupplyParameterFromQuery(Name = "zakladka")]
+    public string? TabParam { get; set; }
+
+    private string _tab = "cele";
+
+    protected override void OnParametersSet()
+    {
+        if (TabParam is { } t && GoalTabs.Any(x => x.Id == t))
+        {
+            _tab = t;
+        }
+    }
+
+    private TrainingGoalsViewModel? _vm;
+    private string _tier = "faceit10";
+
+    protected override void OnInitialized() => Load();
+
+    private void SetTier(string tierId)
+    {
+        _tier = tierId;
+        Load();
+    }
+
+    private void Load() => _vm = Goals.Build(targetTierId: _tier);
+
+    private static string ShortSource(BenchmarkMetric m) =>
+        m.Source.StartsWith("MetaBot", StringComparison.Ordinal) ? "MetaBot (LVL 10) + szacunek" : "szacunek";
+
+    private RenderFragment BenchScale(BenchmarkComparison c) => __builder =>
+    {
+        var values = c.Metric.Values.Select(v => v.Value).Append(c.PlayerValue).ToList();
+        var min = values.Min();
+        var max = values.Max();
+        var pad = (max - min) * 0.1;
+        min -= pad;
+        max += pad;
+        double Pos(double v) => max <= min ? 50 : (c.Metric.HigherIsBetter ? (v - min) / (max - min) : (max - v) / (max - min)) * 100;
+        <div class="bench-bar" title="Prawo = lepiej. Kreski: FACEIT 5/8/10, fioletowa: pro.">
+            @foreach (var v in c.Metric.Values)
+            {
+                <span class="bench-tick @(v.TierId == "pro" ? "pro" : "")" style="left:@Pos(v.Value).ToString("0.#", CultureInfo.InvariantCulture)%"></span>
+            }
+            <span class="bench-me" style="left:@Pos(c.PlayerValue).ToString("0.#", CultureInfo.InvariantCulture)%"></span>
+        </div>
+    };
+}

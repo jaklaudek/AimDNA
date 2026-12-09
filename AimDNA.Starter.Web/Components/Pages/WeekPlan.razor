@@ -1,0 +1,83 @@
+@* Plan tygodnia jako kolumny dni z kafelkami ćwiczeń (strona /cele). *@
+
+<div class="wp-grid">
+    @foreach (var day in Plan.Days)
+    {
+        var offline = day.Items.Where(i => i.Drill.Minutes > 0).ToList();
+        var inMatch = day.Items.Where(i => i.Drill.Minutes <= 0).ToList();
+        <article class="wp-day" style="--wp-c:@ColorFor(day.Focus)">
+            <div class="wp-day-head">
+                <span class="wp-day-num">@day.Day</span>
+                <div class="wp-day-title"><small>Dzień @day.Day · fokus</small><strong>@day.Focus</strong></div>
+            </div>
+            <div class="wp-time" title="Czas ćwiczeń przed meczem">
+                <div class="wp-time-bar">
+                    @foreach (var item in offline)
+                    {
+                        <span style="width:@Pct(item.Drill.Minutes, day.TotalMinutes);--wp-c:@ColorForItem(item)"></span>
+                    }
+                </div>
+                ~@day.TotalMinutes min
+            </div>
+
+            <div class="wp-section">Przed meczem</div>
+            @foreach (var item in offline)
+            {
+                <details class="wp-drill" style="--wp-c:@ColorForItem(item)">
+                    <summary>
+                        <span class="wp-drill-main">
+                            <span class="wp-drill-name">@item.Drill.Name</span>
+                            @if (item.Drill.Map is { } map)
+                            {
+                                <a class="wp-map" href="@map.Url" target="_blank" rel="noopener noreferrer" title="Otwórz mapę w Steam Workshop (@map.Purpose)">▶ @map.Name</a>
+                            }
+                        </span>
+                        <span class="wp-min">@item.Drill.Minutes min</span>
+                    </summary>
+                    <p>@item.Drill.Description</p>
+                    @if (item.Drill.Map is { } m)
+                    {
+                        <a class="wp-map-steam" href="@m.SteamClientUrl" title="Otwórz stronę mapy w kliencie Steam">Otwórz w kliencie Steam</a>
+                    }
+                </details>
+            }
+
+            @if (inMatch.Count > 0)
+            {
+                <div class="wp-section">W meczu</div>
+                @foreach (var item in inMatch)
+                {
+                    <details class="wp-drill match" style="--wp-c:@ColorForItem(item)">
+                        <summary>@item.Drill.Name <span class="wp-min">nawyk</span></summary>
+                        <p>@item.Drill.Description</p>
+                    </details>
+                }
+            }
+        </article>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public TrainingPlan Plan { get; set; } = default!;
+
+    private const string WarmupColor = "#8a8f98";
+    private static readonly string[] Palette = { "#c8f560", "#5fd3f3", "#ffb35c", "#be96ff", "#ff7a8a" };
+
+    private List<string> _goals = new();
+
+    protected override void OnParametersSet() =>
+        _goals = Plan.Goals.Select(g => g.Goal.Title).Distinct().ToList();
+
+    private string Color(int i) => Palette[i % Palette.Length];
+
+    private string ColorFor(string goalTitle)
+    {
+        var i = _goals.IndexOf(goalTitle);
+        return i < 0 ? WarmupColor : Color(i);
+    }
+
+    private string ColorForItem(TrainingPlanItem item) => ColorFor(item.GoalTitle);
+
+    private static string Pct(int part, int total) =>
+        (total <= 0 ? 0 : part * 100.0 / total).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture) + "%";
+}
