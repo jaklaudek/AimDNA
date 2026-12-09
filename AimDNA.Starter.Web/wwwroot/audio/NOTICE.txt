@@ -1,0 +1,32 @@
+Sound assets in this folder — extracted from the locally installed Counter-Strike 2 client
+===========================================================================================
+
+menu_click.wav
+  sounds/ui/buttonclick.vsnd_c from the CS2 client (pak01_dir.vpk).
+
+music/*.mp3 (102 files)
+  sounds/music/<kit>/roundmvpanthem_01.vsnd_c for every Music Kit folder found in the CS2 client,
+  i.e. the "round MVP" sting that plays for the whole match when that kit's owner is MVP of a round.
+  File names are the kit's internal folder name (e.g. "valve_cs2_01" = the default "Valve, Counter-Strike 2"
+  kit); music/catalog.json maps each slug to its public display name, built from
+  https://github.com/ByMykel/CSGO-API (MIT License).
+
+music/mainmenu/*.mp3 (4 files: valve_01, valve_02, valve_cs2_01, default = valve_cs2_01)
+  sounds/music/<kit>/mainmenu.vsnd_c — the looping main-menu track for the three Valve/stock kits only
+  (every player owns these; the other 98 kits' full main-menu tracks were not extracted to keep this
+  folder's size reasonable — their round-MVP sting above still works, the main-menu loop just falls
+  back to "default").
+
+Extracted with Source2Viewer-CLI (https://github.com/ValveResourceFormat/ValveResourceFormat,
+GPL-3.0) from this machine's own licensed CS2 install — no files were downloaded from, or
+distributed by, anyone other than Valve's own game client already installed here.
+
+Counter-Strike is a trademark of Valve Corporation; these audio files are Valve's own assets.
+AimDNA uses them only for this personal local dashboard (MVP sting / UI click playback) and does
+not claim any rights over them — do not redistribute commercially without checking Valve's terms.
+
+ui_hover.wav, ui_success.wav, ui_reveal.wav, ui_tick.wav (opcjonalne, 2026-12-04)
+  Dodatkowe dźwięki UI z sounds/ui/ tego samego pak01_dir.vpk (najechanie na przycisk, sukces przy
+  osiągniętym celu, odkrycie przedmiotu i tyknięcie taśmy skrzynki przy raporcie tygodnia). Wyciąga je
+  skrypt AimDNA.Starter\scripts\Extract-CS2-UiSounds.ps1 (Source2Viewer-CLI). Gdy plików nie ma, panel
+  gra krótkie dźwięki syntetyczne z WebAudio, więc nic nie jest pobierane z sieci.

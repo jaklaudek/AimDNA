@@ -1,0 +1,13 @@
+ByMyKel / CSGO-API — base weapon metadata and default model images
+==================================================================
+Source API: https://github.com/ByMykel/CSGO-API (MIT License)
+Index cached from: https://raw.githubusercontent.com/ByMykel/CSGO-API/main/public/api/en/base_weapons.json
+Image URLs come from that JSON (typically Steam CDN economy images for default / base weapons).
+
+AimDNA caches these assets locally for the personal dashboard only.
+They represent the DEFAULT weapon model — NOT a match skin / paint kit
+(the CS2 demo parser used here does not export paint kits).
+
+Counter-Strike is a trademark of Valve Corporation. Redistribution of Valve
+assets may be restricted; do not redistribute commercially without checking
+Valve's and ByMyKel's terms. Full MIT text: https://github.com/ByMykel/CSGO-API/blob/main/LICENSE

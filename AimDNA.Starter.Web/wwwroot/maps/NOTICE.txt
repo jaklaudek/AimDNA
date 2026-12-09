@@ -1,0 +1,22 @@
+Map icons, radar overviews and overview data are property of Valve Corporation.
+Copied from https://github.com/MurkyYT/cs2-map-icons (commit c29c14dabcdce583ad122128aa14cc59185ae1eb, 2026-11-03).
+The repository ships no licence file; its README states the assets belong to Valve and are
+publicly available resources. Used here only as local backgrounds for the personal AimDNA dashboard;
+do not redistribute without checking Valve's terms.
+
+---
+Icons (wwwroot/icons/cs): Counter-Strike 2 SVG icons (weapons, kill/death/assist/headshot, grenades, bomb, team logos)
+copied from https://github.com/Juknum/counter-strike-icons (commit edbfa7613cda0bee919a9e8ebbacee7059e37f23, 2026-11-03).
+The repository's LICENSE states that all icon assets are the property of Valve Corporation and are NOT licensed for
+commercial use without Valve's permission; only its code/tooling is MIT (c) 2026 Julien Constant. Used here only locally
+in the personal AimDNA dashboard; do not redistribute or use commercially. Counter-Strike is a registered trademark of Valve.
+
+Panorama backgrounds (wwwroot/maps/panorama): map screenshots from MurkyYT/cs2-map-icons (images/thumbs), resized to 1600x900 JPEG
+and shown at ~11% opacity as a static page background. Same Valve ownership and personal-use limits as the map icons above.
+
+---
+Grenade trajectory UX (dashboard phase 4): inspired by the MIT-licensed nade-trajectory overlay idea in
+https://github.com/markus-wa/demoinfocs-golang (examples/nade-trajectories) and public CS2 radar overlays
+(e.g. community "cs2-radar" discussions). No third-party UI code or assets were copied; AimDNA draws its own
+polylines on Valve radar backgrounds already covered above. demoinfocs-golang is MIT
+(c) Markus-Wa / contributors — used only via the Go parser dependency.
